@@ -739,6 +739,9 @@ class ImportTupaTest(TestCase):
         requisito_dni = admision.requisitos.get(orden=2)
         Procedimiento.objects.filter(pk=admision.pk).update(denominacion='Nombre anterior')
         Requisito.objects.filter(pk=requisito_dni.pk).update(descripcion='Texto anterior')
+        Categoria.objects.update(grupo_portal=Categoria.GrupoPortal.ADMINISTRATIVO)
+        sede_fuera_del_csv = Sede.objects.get(ubicacion='Filial Sicuani')
+        admision.sedes_presentacion.set([sede_fuera_del_csv])
 
         call_command('import_tupa', stdout=salida)
         self.assertEqual(Procedimiento.objects.count(), 115)
@@ -761,6 +764,26 @@ class ImportTupaTest(TestCase):
         self.assertEqual(admision.monto_principal, Decimal('453.00'))
         self.assertEqual(admision.conceptos_pago, 'Derecho de tramitación: S/ 453.00')
         self.assertEqual(requisito_dni.descripcion, 'Presentar Documento Nacional de Identidad (DNI) (*)')
+        self.assertEqual(admision.categoria.grupo_portal, Categoria.GrupoPortal.ADMISION)
+        self.assertEqual(
+            list(admision.sedes_presentacion.values_list('ubicacion', flat=True)),
+            ['Ciudad Universitaria'],
+        )
+        self.assertTrue(Sede.objects.filter(pk=sede_fuera_del_csv.pk).exists())
+
+        conteos_por_grupo = {
+            Categoria.GrupoPortal.ADMISION: 40,
+            Categoria.GrupoPortal.GRADOS: 16,
+            Categoria.GrupoPortal.CERTIFICADOS: 23,
+            Categoria.GrupoPortal.POSGRADO: 19,
+            Categoria.GrupoPortal.ADMINISTRATIVO: 17,
+        }
+        url_listado = reverse('api:procedimiento-list')
+        for grupo, total in conteos_por_grupo.items():
+            with self.subTest(grupo=grupo):
+                respuesta = self.client.get(url_listado, {'grupo_portal': grupo})
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(respuesta.json()['count'], total)
 
         servicio = Procedimiento.objects.get(codigo='SE51009AF8')
         self.assertEqual(servicio.tipo, Procedimiento.TipoTramite.PE)
