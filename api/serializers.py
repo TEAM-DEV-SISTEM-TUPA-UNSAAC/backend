@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Categoria, Procedimiento, UnidadResponsable
+from .models import Categoria, Procedimiento, Requisito, Sede, UnidadResponsable
 
 
 class CategoriaResumenSerializer(serializers.ModelSerializer):
@@ -9,6 +9,13 @@ class CategoriaResumenSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria
         fields = ('id', 'nombre', 'slug', 'grupo_portal', 'grupo_portal_label')
+
+
+class CategoriaConConteoSerializer(CategoriaResumenSerializer):
+    count = serializers.IntegerField(read_only=True)
+
+    class Meta(CategoriaResumenSerializer.Meta):
+        fields = CategoriaResumenSerializer.Meta.fields + ('count',)
 
 
 class UnidadResponsableResumenSerializer(serializers.ModelSerializer):
@@ -54,4 +61,31 @@ class ProcedimientoListSerializer(serializers.ModelSerializer):
             'silencio_administrativo',
             'silencio_administrativo_label',
             'n_requisitos',
+        )
+
+
+class RequisitoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Requisito
+        fields = ('id', 'orden', 'descripcion', 'es_obligatorio', 'nota_aclaratoria')
+
+
+class SedePresentacionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Sede
+        fields = ('id', 'nombre', 'unidad_presentacion', 'ubicacion', 'direccion', 'es_filial')
+
+
+class ProcedimientoDetailSerializer(ProcedimientoListSerializer):
+    requisitos = RequisitoSerializer(many=True, read_only=True)
+    sedes_presentacion = SedePresentacionSerializer(many=True, read_only=True)
+
+    class Meta(ProcedimientoListSerializer.Meta):
+        fields = ProcedimientoListSerializer.Meta.fields + (
+            'descripcion',
+            'conceptos_pago',
+            'base_legal',
+            'pagina_pdf',
+            'requisitos',
+            'sedes_presentacion',
         )

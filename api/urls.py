@@ -11,4 +11,11 @@ urlpatterns = [
         views.ProcedimientoListView.as_view(),
         name='procedimiento-list',
     ),
+    path(
+        'catalogo/procedimientos/<str:codigo>/',
+        views.ProcedimientoDetailView.as_view(),
+        name='procedimiento-detail',
+    ),
+    path('catalogo/kpis/', views.catalogo_kpis, name='catalogo-kpis'),
+    path('catalogo/filtros/', views.catalogo_filtros, name='catalogo-filtros'),
 ]
