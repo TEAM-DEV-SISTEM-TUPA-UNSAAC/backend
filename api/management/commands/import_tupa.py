@@ -26,6 +26,29 @@ COLUMNAS_REQUISITOS = {'codigo', 'orden', 'requisito'}
 TIPO = Procedimiento.TipoTramite
 SILENCIO = Procedimiento.SilencioAdministrativo
 MODALIDAD = Procedimiento.ModalidadAtencion
+GRUPO_PORTAL = Categoria.GrupoPortal
+GRUPO_POR_CATEGORIA = {
+    'Admisión pregrado': GRUPO_PORTAL.ADMISION,
+    'Admisión y traslados': GRUPO_PORTAL.ADMISION,
+    'Convalidación y homologación': GRUPO_PORTAL.ADMISION,
+    'Ingreso y matrícula': GRUPO_PORTAL.ADMISION,
+    'Matrícula, cursos y reserva': GRUPO_PORTAL.ADMISION,
+    'Residentado médico': GRUPO_PORTAL.ADMISION,
+    'Segunda especialidad': GRUPO_PORTAL.ADMISION,
+    'Grados, títulos y tesis': GRUPO_PORTAL.GRADOS,
+    'Tesis, dictámenes y diplomas (pregrado)': GRUPO_PORTAL.GRADOS,
+    'Certificados, constancias y certificaciones': GRUPO_PORTAL.CERTIFICADOS,
+    'Constancias y acceso a información': GRUPO_PORTAL.CERTIFICADOS,
+    'Carnés y biblioteca': GRUPO_PORTAL.CERTIFICADOS,
+    'Posgrado: actos y certificados': GRUPO_PORTAL.POSGRADO,
+    'Posgrado: admisión y matrícula': GRUPO_PORTAL.POSGRADO,
+    'Posgrado: tesis, grados y diplomas': GRUPO_PORTAL.POSGRADO,
+    'Bienestar, subsidios, renuncia y cese': GRUPO_PORTAL.ADMINISTRATIVO,
+    'Devolución de pagos': GRUPO_PORTAL.ADMINISTRATIVO,
+    'Pensiones D.L. 20530': GRUPO_PORTAL.ADMINISTRATIVO,
+    'Recursos administrativos': GRUPO_PORTAL.ADMINISTRATIVO,
+    'Visitantes y escolares': GRUPO_PORTAL.ADMINISTRATIVO,
+}
 SILENCIOS = {
     'positivo': SILENCIO.POSITIVO,
     'negativo': SILENCIO.NEGATIVO,
@@ -181,7 +204,11 @@ def leer_requisitos(procedimientos):
 def guardar_catalogo(procedimientos, requisitos):
     guardados = {}
     for codigo, fila in procedimientos.items():
-        categoria, _ = Categoria.objects.get_or_create(nombre=fila.categoria)
+        grupo = GRUPO_POR_CATEGORIA.get(fila.categoria)
+        categoria, _ = Categoria.objects.update_or_create(
+            nombre=fila.categoria,
+            defaults={'grupo_portal': grupo} if grupo is not None else {},
+        )
         unidad, _ = UnidadResponsable.objects.get_or_create(nombre=fila.unidad_responsable)
         procedimiento, _ = Procedimiento.objects.update_or_create(
             codigo=codigo,
@@ -195,7 +222,7 @@ def guardar_catalogo(procedimientos, requisitos):
                 defaults={'es_filial': ubicacion.casefold().startswith('filial ')},
             )
             sedes.append(sede)
-        procedimiento.sedes_presentacion.add(*sedes)
+        procedimiento.sedes_presentacion.set(sedes)
         guardados[codigo] = procedimiento
 
     for (codigo, orden), descripcion in requisitos.items():
