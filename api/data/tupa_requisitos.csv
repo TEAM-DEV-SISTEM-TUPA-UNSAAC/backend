@@ -1,0 +1,440 @@
+﻿codigo;tipo;denominacion;orden;requisito
+PA51000A49;Procedimiento;Admisión de Titulados o Graduados;1;Solicitud dirigida al Rector.
+PA51000A49;Procedimiento;Admisión de Titulados o Graduados;2;Presentar Documento Nacional de Identidad (DNI) (*)
+PA51000A49;Procedimiento;Admisión de Titulados o Graduados;3;Copia del Diploma de Grado Académico o Título Profesional. (**), procedentes de universidades extranjeras, deben presentar constancia de inscripción de la Resolución de reconocimiento del Grado o Título extranjero expedido por la SUNEDU.
+PA51000A49;Procedimiento;Admisión de Titulados o Graduados;4;Copia de Certificados de estudios de Pregrado o su equivalente para el caso de universidades extranjeras.
+PA51000A49;Procedimiento;Admisión de Titulados o Graduados;5;Pago por derechos de inscripción.
+PA51004007;Procedimiento;Traslado Externo;1;Solicitud dirigida al Rector.
+PA51004007;Procedimiento;Traslado Externo;2;Presentar Documento Nacional de Identidad (DNI) (*)
+PA51004007;Procedimiento;Traslado Externo;3;Certificado de estudios originales, expedido por la Universidad de origen, que acredite haber aprobado por lo menos cuatro períodos lectivos semestrales o dos anuales o setenta y dos (72) créditos. Los que proceden de universidades extranjeras acreditar con certificado de estudios originales con la Apostilla o legalizaciones, según sea el caso (***).
+PA51004007;Procedimiento;Traslado Externo;4;Certificado electrónico de no tener antecedentes penales ni judiciales.
+PA51004007;Procedimiento;Traslado Externo;5;Sílabos de las asignaturas aprobadas de la universidad de procedencia.
+PA51004007;Procedimiento;Traslado Externo;6;Certificado de no ser deudor de la universidad de procedencia.
+PA51004007;Procedimiento;Traslado Externo;7;Constancia certificada de no haber sido separado por medida disciplinaria o por bajo rendimiento expedida por la Universidad de procedencia.
+PA51004007;Procedimiento;Traslado Externo;8;Pago por derechos de traslado externo.
+PA51001A31;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional dentro de la misma Facultad (****);1;Solicitud dirigida al Rector.
+PA51001A31;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional dentro de la misma Facultad (****);2;Ficha de seguimiento académico que acredite haber aprobado Setenta y dos (72) créditos como mínimo.
+PA51001A31;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional dentro de la misma Facultad (****);3;No estar comprendido en bajo rendimiento académico.
+PA51001A31;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional dentro de la misma Facultad (****);4;Pago por derechos de traslado interno.
+PA5100B706;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional de otra Facultad (****);1;Solicitud dirigida al Rector.
+PA5100B706;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional de otra Facultad (****);2;Ficha de seguimiento académico que acredite haber aprobado Setenta y dos (72) créditos como mínimo.
+PA5100B706;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional de otra Facultad (****);3;No estar comprendido en bajo rendimiento académico.
+PA5100B706;Procedimiento;Traslado Interno de una Escuela Profesional a otra Escuela Profesional de otra Facultad (****);4;Pago por derechos de Traslado Interno.
+PA5100AFC2;Procedimiento;Matrícula en Cursos Dirigidos.;1;Solicitud dirigida al Rector.
+PA5100AFC2;Procedimiento;Matrícula en Cursos Dirigidos.;2;Ficha de seguimiento académico.
+PA5100AFC2;Procedimiento;Matrícula en Cursos Dirigidos.;3;Formato de matrícula de curso dirigido llenado y firmado por el Director de la Escuela Profesional acreditando situación por egresar.
+PA5100AFC2;Procedimiento;Matrícula en Cursos Dirigidos.;4;Pago por derechos de curso dirigido por asignatura.
+PA510052E7;Procedimiento;Autorización de Matrícula Condicionada Por Bajo Rendimiento Académico;1;Solicitud dirigida al Rector.
+PA510052E7;Procedimiento;Autorización de Matrícula Condicionada Por Bajo Rendimiento Académico;2;Pago por derechos de trámite.
+PA51003723;Procedimiento;Homologación de Asignaturas;1;Solicitud dirigida al Rector, incluyendo relación de asignaturas a ser homologadas, consignando: nombre, código, creditaje, categoría, fecha, etc.
+PA51003723;Procedimiento;Homologación de Asignaturas;2;Ficha de seguimiento académico.
+PA51003723;Procedimiento;Homologación de Asignaturas;3;Pago por derechos de cuadro de homologación.
+PA5100711B;Procedimiento;Convalidación de Asignaturas;1;Solicitud dirigida al Rector.
+PA5100711B;Procedimiento;Convalidación de Asignaturas;2;Certificado de estudios originales de la universidad de origen. (*)
+PA5100711B;Procedimiento;Convalidación de Asignaturas;3;Sílabos de cada una de las asignaturas aprobadas, debidamente certificadas o con visto bueno del órgano competente de la Institución académica de procedencia. (**)
+PA5100711B;Procedimiento;Convalidación de Asignaturas;4;Plan de Estudios de la Facultad o Escuela Profesional de origen, debidamente autenticado por el Secretario General o funcionario que da fe de los actos de las autoridades en la institución de procedencia.
+PA5100711B;Procedimiento;Convalidación de Asignaturas;5;Pago por derechos de convalidación de asignaturas
+PA51007C22;Procedimiento;Reserva de Matrícula;1;Solicitud dirigida al Rector.
+PA51007C22;Procedimiento;Reserva de Matrícula;2;Ficha de seguimiento académico.
+PA51007C22;Procedimiento;Reserva de Matrícula;3;Documentos sustentatorios (Certificado Médico, Certificado de Trabajo y otros indubitables).
+PA51007C22;Procedimiento;Reserva de Matrícula;4;Pago por derechos de trámite.
+PA5100A9C5;Procedimiento;Constancia de Buena Conducta;1;Solicitud dirigida al Rector.
+PA5100A9C5;Procedimiento;Constancia de Buena Conducta;2;Ficha de seguimiento académico.
+PA5100A9C5;Procedimiento;Constancia de Buena Conducta;3;Pago por derechos de trámite.
+PA510077C8;Procedimiento;Subsidio por Fallecimiento de Estudiante;1;Solicitud dirigida al Rector.
+PA510077C8;Procedimiento;Subsidio por Fallecimiento de Estudiante;2;Acta de defunción.
+PA510077C8;Procedimiento;Subsidio por Fallecimiento de Estudiante;3;Matrícula vigente.
+PA510077C8;Procedimiento;Subsidio por Fallecimiento de Estudiante;4;Documento que acredite el vínculo familiar directo.
+PA510077C8;Procedimiento;Subsidio por Fallecimiento de Estudiante;5;Documentos originales que acrediten gastos de sepelio o servicio funerario (Sometido a fiscalización posterior).
+PA51001D0B;Procedimiento;Subsidio por Enfermedad de Estudiante;1;Solicitud dirigida al Rector.
+PA51001D0B;Procedimiento;Subsidio por Enfermedad de Estudiante;2;Constancia de matrícula vigente.
+PA51001D0B;Procedimiento;Subsidio por Enfermedad de Estudiante;3;Certificado Médico original otorgado por el Ministerio de Salud o Médico de la Institución.
+PA51001D0B;Procedimiento;Subsidio por Enfermedad de Estudiante;4;Recetas y boletas originales por la compra de medicamentos a nombre del estudiante (Documentos sometidos a fiscalización posterior).
+PA510004B3;Procedimiento;Rectificación de Nombre, por Mandato Judicial, Notarial y Administrativo.;1;Solicitud dirigida al Rector, precisando la información a ser corregida, adjuntando: -Para rectificar como consecuencia de mandato judicial adjuntar copia de la resolución del órgano jurisdiccional que la emite. -Corrección realizada por el Notario adjuntar copia del documento emitido por Notario. -Para corregir error u omisión en sede administrativa presentar el documento oficial que acredite el error administrativo consignado el dato equivocado.
+PA510004B3;Procedimiento;Rectificación de Nombre, por Mandato Judicial, Notarial y Administrativo.;2;Número de DNI.
+PA510004B3;Procedimiento;Rectificación de Nombre, por Mandato Judicial, Notarial y Administrativo.;3;Pago por derechos de rectificación de nombre.
+PA510042A6;Procedimiento;Subsanación de Asignaturas (para estudiantes por egresar) .;1;Solicitud dirigida al Rector.
+PA510042A6;Procedimiento;Subsanación de Asignaturas (para estudiantes por egresar) .;2;Tener condición de egresante con 02 asignaturas desaprobadas a subsanar.
+PA510042A6;Procedimiento;Subsanación de Asignaturas (para estudiantes por egresar) .;3;Ficha de seguimiento académico.
+PA510042A6;Procedimiento;Subsanación de Asignaturas (para estudiantes por egresar) .;4;Pago por derechos de subsanación.
+PA5100B165;Procedimiento;Modificación del Plan de Tesis o Trabajo de Investigación.;1;Solicitud dirigida al Rector.
+PA5100B165;Procedimiento;Modificación del Plan de Tesis o Trabajo de Investigación.;2;Informe del Asesor de Tesis
+PA5100B165;Procedimiento;Modificación del Plan de Tesis o Trabajo de Investigación.;3;Dos ejemplares del Plan Modificado.
+PA5100B165;Procedimiento;Modificación del Plan de Tesis o Trabajo de Investigación.;4;Copia de la Resolución anterior.
+PA5100B165;Procedimiento;Modificación del Plan de Tesis o Trabajo de Investigación.;5;Pago por derechos de trámite.
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;1;Solicitud dirigida al Rector.
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;2;Copia simple de Certificado de Idioma Extranjero y de Computación Básica.
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;3;Ficha de seguimiento académico con la conformidad respectiva (*).
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;4;Declaración Jurada de haber realizado la homologación o convalidación de asignaturas, de ser el caso.
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;5;Dos fotografías a color tamaño carné de 4cm de alto y 3 cm de ancho (terno oscuro y camisa blanca en fondo blanco) y fotografías para certificados de estudios.
+PA51003F07;Procedimiento;Calificación de Expediente para Optar el Grado Académico de Bachiller y Rotulado de Diploma.;6;Pago por derechos de bachillerato y rotulado.
+PA51008A2B;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Sustentación de Tesis.;1;Solicitud dirigida al Rector.
+PA51008A2B;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Sustentación de Tesis.;2;Copia simple del diploma de Bachiller.
+PA51008A2B;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Sustentación de Tesis.;3;Declaración Jurada de no tener antecedente penales ni judiciales -Para egresados de la Escuela Profesional de Medicina Humana, haber realizado pago a la (ASPEFAM) pro fondo educación continua. -Para egresados de la Escuela Profesional de Derecho copia del certificado de SECIGRA o constancia de Práctica Forense Externa.
+PA51008A2B;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Sustentación de Tesis.;4;Pago por derechos de Título Profesional Modalidad Sustentación de Tesis.
+PA5100955F;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Suficiencia Profesional.;1;Solicitud dirigida al Rector.
+PA5100955F;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Suficiencia Profesional.;2;Copia simple del diploma de Bachiller.
+PA5100955F;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Suficiencia Profesional.;3;Declaración Jurada de no tener antecedente penales ni judiciales.
+PA5100955F;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Suficiencia Profesional.;4;Para egresados de la Escuela Profesional de Derecho copia del certificado de SECIGRA o constancia de Práctica Forense Externa.
+PA5100955F;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Suficiencia Profesional.;5;Pago por derechos de Título Profesional Modalidad Suficiencia Profesional.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;1;Solicitud dirigida al Rector.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;2;Copia simple del diploma de bachiller.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;3;Informe técnico de labor realizada en la especialidad dos ejemplares.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;4;Tres años consecutivos de experiencia en labores de la especialidad después de ser egresado.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;5;Copia de boletas de pago de remuneraciones.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;6;Declaración Jurada de no tener antecedente penales ni judiciales.
+PA5100BF31;Procedimiento;Calificación de Expediente para Optar al Título Profesional: Modalidad de Servicios a Nivel Profesional.;7;Pago por derechos de título, Modalidad de Servicio a Nivel Profesional.
+PA51007B37;Procedimiento;Aprobación de Dictamen de Tesis;1;Solicitud dirigida al Rector.
+PA51007B37;Procedimiento;Aprobación de Dictamen de Tesis;2;Dictamen final de tesis .
+PA51007B37;Procedimiento;Aprobación de Dictamen de Tesis;3;Pago por derechos de trámite.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;1;Solicitud dirigida al Rector.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;2;Número de Documento Nacional de Identidad, en caso de ser Peruano, y de ser extranjero el Pasaporte o Carné de Extranjería según corresponda.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;3;Diploma original que acredite el grado académico o título profesional con la Apostilla. En caso el país de origen del diploma no sea parte del Convenio de Apostilla de La Haya, el diploma debe ser legalizado por el Ministerio de Relaciones Exteriores del país de origen, el Consulado del Perú en el país de origen, así como por el Ministerio de Relaciones Exteriores del Perú.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;4;Certificado de estudios originales los cuales deben contar con la apostilla o legalizaciones, según sea el caso.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;5;Traducciones oficiales del diploma y de los certificados de estudios en caso de idioma distinto al castellano.
+PA51007997;Procedimiento;Reválida de Títulos y Grados;6;Pago por derechos de reválida.
+PA5100E965;Procedimiento;Acceso a la Información Pública creada u obtenida por la UNSAAC, que se encuentre en su posesión o bajo su control.;1;Solicitud dirigida al Director de la Red de Comunicaciones vía formulario Precisando (nombres, apellidos, Documento Nacional de Identidad, domicilio, número de teléfono, correo electrónico y expresión concreta y precisa del pedido de información.
+PA5100E965;Procedimiento;Acceso a la Información Pública creada u obtenida por la UNSAAC, que se encuentre en su posesión o bajo su control.;2;Pago por derecho de tramitación. (posterior al ingreso de la solicitud): - Copia simple formato A-4 (por unidad) S/. 0.10 - Información en CD. (por unidad) S/. 1.00 - Correo electrónico Gratuito
+PA51003EC7;Procedimiento;Devolución de Pagos Indebidos;1;Solicitud dirigida al Rector.
+PA51003EC7;Procedimiento;Devolución de Pagos Indebidos;2;Fundamento que sustenta la devolución.
+PA51003EC7;Procedimiento;Devolución de Pagos Indebidos;3;Adjuntar recibo de caja original (documento que demuestra no haber realizado el trámite correspondiente). (**)
+PA51003EC7;Procedimiento;Devolución de Pagos Indebidos;4;Número de Documento Nacional de Identidad (DNI).
+PA51003EC7;Procedimiento;Devolución de Pagos Indebidos;5;Pago por derechos de trámite.
+PA510037D8;Procedimiento;Traslado Externo en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+PA510037D8;Procedimiento;Traslado Externo en Maestría o Doctorado;2;Certificado de estudios originales de la Maestría o Doctorado de origen.
+PA510037D8;Procedimiento;Traslado Externo en Maestría o Doctorado;3;Sílabos de las asignaturas aprobadas, firmadas y selladas por la autoridad competente de la universidad de origen.
+PA510037D8;Procedimiento;Traslado Externo en Maestría o Doctorado;4;Copia de diplomas del Grado Académico de Bachiller, en caso de maestría o de Maestro, en caso de Doctorado.
+PA510037D8;Procedimiento;Traslado Externo en Maestría o Doctorado;5;Pago por derechos de traslado.
+PA5100A880;Procedimiento;Traslado Interno en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+PA5100A880;Procedimiento;Traslado Interno en Maestría o Doctorado;2;Certificado de estudios de las asignaturas aprobadas de por lo menos un semestre académico completo o su equivalente en créditos, en la maestría o doctorado afin.
+PA5100A880;Procedimiento;Traslado Interno en Maestría o Doctorado;3;Pago por derechos de traslado.
+PA51002CE5;Procedimiento;Convalidación de Asignaturas en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+PA51002CE5;Procedimiento;Convalidación de Asignaturas en Maestría o Doctorado;2;Resolución de Traslado de Maestría o Doctorado.
+PA51002CE5;Procedimiento;Convalidación de Asignaturas en Maestría o Doctorado;3;Pago por derechos de convalidación.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;1;Solicitud dirigida al Rector.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;2;Copia simple del Título Profesional registrado en SUNEDU.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;3;Certificado de estudios original que acredite haber aprobado el currículo de estudios de la Segunda Especialidad Profesional.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;4;Número de DNI o carné de extranjeria o pasaporte según indicaciones de SUNEDU.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;5;Constancia de no ser deudor a la Escuela de Posgrado.
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;6;Pago por derechos de Título de Segunda Especialidad (en caso de exoneración adjuntar la resolución de la Unidad de Talento Humano).
+PA510056B1;Procedimiento;Aprobación de Expediente para optar el Título de Segunda Especialidad Profesional.;7;Otros documentos requeridos según la especialidad.
+PA5100A845;Procedimiento;Renuncia;1;Solicitud dirigida al Rector.
+PA5100A845;Procedimiento;Renuncia;2;Constancia de no ser deudor a la Institución por ningún concepto.
+PA5100A845;Procedimiento;Renuncia;3;Número de Documento Nacional de Identidad.
+PA51005488;Procedimiento;Cese por Fallecimiento y Pago de Beneficios Sociales.;1;Solicitud dirigida al Rector.
+PA51005488;Procedimiento;Cese por Fallecimiento y Pago de Beneficios Sociales.;2;Acta de defunción original.
+PA51005488;Procedimiento;Cese por Fallecimiento y Pago de Beneficios Sociales.;3;Constancia de no adeudar a la Institución.
+PA51005488;Procedimiento;Cese por Fallecimiento y Pago de Beneficios Sociales.;4;De ser el caso, certificado de matrimonio o partida de nacimiento o documento que acredite el vínculo familiar .
+PA510028E9;Procedimiento;Subsidio por Fallecimiento del Personal Administrativo;1;Solicitud dirigida al Rector.
+PA510028E9;Procedimiento;Subsidio por Fallecimiento del Personal Administrativo;2;Acta de Defunción original.
+PA510028E9;Procedimiento;Subsidio por Fallecimiento del Personal Administrativo;3;Partida de matrimonio o partida de nacimiento que acredite vínculo familiar según orden excluyente (cónyuge, hijos, padres o hermanos).
+PA5100FFD0;Procedimiento;Subsidio por Fallecimiento de Familiar Directo del Personal Administrativo;1;Solicitud dirigida al Rector.
+PA5100FFD0;Procedimiento;Subsidio por Fallecimiento de Familiar Directo del Personal Administrativo;2;Acta de defunción original.
+PA5100FFD0;Procedimiento;Subsidio por Fallecimiento de Familiar Directo del Personal Administrativo;3;De ser el caso, certificado de matrimonio o partida de nacimiento que acredite el vínculo familiar, según orden excluyente (cónyuge, hijos o padres).
+PA5100ECAF;Procedimiento;Subsidio de Gastos de Sepelio;1;Solicitud dirigida al Rector.
+PA5100ECAF;Procedimiento;Subsidio de Gastos de Sepelio;2;Acta de defunción original.
+PA5100ECAF;Procedimiento;Subsidio de Gastos de Sepelio;3;Boleta de venta o factura, originales que acrediten haber efectuado gastos de sepelio o servicio funerario completo.
+PA510099E5;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530 : Incorporación;1;Solicitud dirigida al Rector.
+PA510099E5;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530 : Incorporación;2;EN CASO QUE LA SOLICITUD NO SEA PRESENTADA POR LA/EL BENEFICIARIA /O: - Poder general o especial salvo que la/el beneficiaria/o no pueda expresar legalmente su voluntad (curatela) por lo cual deberá existir la inscripción respectiva en la SUNARP la cual deberá señalarse en la solicitud.
+PA5100B09C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Cesantía;1;Solicitud de prestación dirigida al Rector.
+PA5100B09C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Cesantía;2;Declaración Jurada de la o del solicitante (según anexo III de la Resolución Jefatural N° 068-2017-Jefatura/ONP.
+PA5100B09C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Cesantía;3;EN CASO QUE LA SOLICITUD NO SEA PRESENTADA POR LA/EL BENEFICIARIA /O: Poder general o especial salvo que la / el beneficiaria/o no pueda expresar legalmente su voluntad (curatela) por lo cual deberá existir la inscripción respectiva en la SUNARP la cual deberá señalarse en la solicitud..
+PA5100E27C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Viudez;1;Solicitud de prestación presentada al Rector de la Institución.
+PA5100E27C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Viudez;2;Copia simple de la partida o acta de matrimonio civil (máximo 3 meses de antigüedad) en caso de matrimonio celebrados en el extranjero para su validez, deberá ser inscrito en el Consulado Peruano del país donde se celebró o deberá inscribirse dentro de los 90 días contados a partir del ingreso al país. En caso de matrimonios celebrados antes de la vigencia del Código Civil de 1936, unicamente se requerirá copia simple de la partida de matrimonio religioso.
+PA5100E27C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Viudez;3;Declaración Jurada de la/el solicitante conforme al anexo III de la Resolución N°068-2017-JEFATURA/ONP.
+PA5100E27C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Viudez;4;EN CASO QUE LA SOLICITUD NO SEA PRESENTADA POR LA/EL BENEFICIARIA /O: - Poder general o especial salvo que la/el beneficiario/o no pueda expresar legalmente su voluntad (curatela) por lo cual deberá existir la inscripción respectiva en la SUNARP la cual deberá señalarse en la solicitud.
+PA5100E27C;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Viudez;5;CASOS DE EXCEPCIÓN EN LA FECHA DE CELEBRACIÓN DEL MATRIMONIO (PARA EL CASO DE MATRIMONIO CON ANTIGUDAD MENOR A DOCE MESES DE FALLECIMIENTO DE LA/EL CAUSANTE): - Copia simple del parte policial o certificado de necropsia, si falleció por accidente. - Declarar los nombres y apellidos completos de las/os hijas/os en común. - Si la viuda se encontrase en estado grávido, certificado médico que acredite el estado de gravidez a la fecha de fallecimiento del causante.
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;1;Solicitud dirigida al Rector.
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;2;Declaración Jurada de la/el solicitante de acuerdo al Anexo III de la Resolución N°068-2017-JEFATURA/ONP.
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;3;Certificado(s) o constancia de estudios de nivel superior, precisando el periodo (día, mes y año) de estudios que cursa, en caso de hijas/os mayores de 18 años que estudian. En su defecto podrá presentar boletas de notas o ficha de matrícula del ciclo que cursa o documento que evidencie que está cursando estudios ininterrrumpidos (los mismos que deberán ser fedateados por un/a representante de la universidad/Instituto).
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;4;Dictamen de comisión médica del Seguro Social de Salud (EsSalud), o del Ministerio de Salud, en caso de hijas/os inválidas/os.
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;5;"EN CASO DE HIJAS/OS ADOPTIVAS/OS: - Copia simple de la sentencia judicial o acta notarial o resolución administrativa que declare haberse realizado la adopción por la/el causante; la adopción tiene que haberse efectuado cuando menos treinta y seis meses antes del fallecimiento de la/el causante ( este requisito no aplica si el fallecimiento fue por accidente)."
+PA51000BF7;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes-Orfandad;6;EN CASO QUE LA SOLICITUD NO SEA PRESENTADA POR LA/EL BENEFICIARIA/O: - Poder general o especial salvo que la/el beneficiaria/o no pueda expresar legalmente su voluntad (tutela o curatela) por lo cual deberá existir la inscripción respectiva en la SUNARP la cual deberá señalarse en la solicitud.
+PA5100F97B;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Ascendientes;1;Solicitud de prestación dirigida al Rector.
+PA5100F97B;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Ascendientes;2;Declaración Jurada de la/el solicitante de acuerdo al Anexo III de la Resolución N°068-2017-JEFATURA/ONP.
+PA5100F97B;Procedimiento;Solicitudes Derivadas de los Derechos Pensionarios del Decreto Ley N° 20530: Pensión de Sobrevivientes -Ascendientes;3;EN CASO QUE LA SOLICITUD NO SEA PRESENTADA POR LA/EL BENEFICIARIA /O. - Poder general o especial salvo que la/el beneficiaria/o no pueda expresar legalmente su voluntad (curatela) por lo cual deberá existir la inscripción respectiva en la SUNARP la cual deberá señalarse en la solicitud.
+PA5100D04B;Procedimiento;Recurso de Reconsideración;1;Solicitud dirigida al Rector adjuntando: - Escrito firmado por el administrado y autorizado por un letrado, cumpliendo los requisitos previstos en la Ley Nº 27444.
+PA5100D04B;Procedimiento;Recurso de Reconsideración;2;Interposición dentro del plazo de 15 días de notificado el acto impugnado
+PA51007450;Procedimiento;Recurso de Apelación;1;Solicitud adjuntando: - Escrito firmado por el administrado y autorizado por un letrado, cumpliendo los requisitos previstos en la Ley N° 27444.
+PA51007450;Procedimiento;Recurso de Apelación;2;Sustentar recurso en diferente interpretación de pruebas o cuestiones de puro derecho.
+PA51007450;Procedimiento;Recurso de Apelación;3;Interposición dentro del plazo de 15 días de notificado el acto impuganado.
+SE51000A83;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Primera Oportunidad;1;Solicitud de Pre-Inscripción (vía internet)
+SE51000A83;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Primera Oportunidad;2;Presentar Documento Nacional de Identidad DNI (Solo para verificar su identidad al momento de la Inscripción)
+SE51000A83;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Primera Oportunidad;3;Constancia de estar cursando el último año de Educación Secundaria (incluye fotografía del alumno con sello de la Institución Educativa
+SE51000A83;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Primera Oportunidad;4;Pago por derechos de inscripción
+SE510042BB;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Admisión Ordinario;1;Solicitud de Pre-Inscripción (vía Internet).
+SE510042BB;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Admisión Ordinario;2;Presentar Documento Nacional de Identidad (DNI)*
+SE510042BB;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Admisión Ordinario;3;Pago por derechos de inscripción.
+SE5100FC24;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. CEPRU-UNSAAC;1;Certificado de estudios secundarios concluidos (EBR o EBA) en original.
+SE5100FC24;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. CEPRU-UNSAAC;2;Presentar Documento Nacional de Identidad DNI (*).
+SE5100FC24;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. CEPRU-UNSAAC;3;Haber alcanzado vacante según al Cuadro de Méritos de la Escuela Profesional y con nota aprobatoria.
+SE5100FC24;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. CEPRU-UNSAAC;4;Pago por derechos de ingreso.
+SE5100D322;Servicio;Ads. Admisión Modalidad Especial: Dos Primeros Puestos de Educación Secundaria.;1;Solicitud de Pre- inscripción (vía internet)
+SE5100D322;Servicio;Ads. Admisión Modalidad Especial: Dos Primeros Puestos de Educación Secundaria.;2;Presentar Documento Nacional de Identidad DNI (*).
+SE5100D322;Servicio;Ads. Admisión Modalidad Especial: Dos Primeros Puestos de Educación Secundaria.;3;Certificado de estudios secundarios concluidos en original, con el cuadro de orden de méritos, firmado y sellado por el Director de la Institución Educativa y por la Unidad de Gestión Educativa (UGEL) de su jurisdicción y conforme a las normas del MINEDU.
+SE5100D322;Servicio;Ads. Admisión Modalidad Especial: Dos Primeros Puestos de Educación Secundaria.;4;Copia Certificada del Acta de Sesión de la Comisión Calificadora de la Institución Educativa de origen del orden de méritos obtenido, firmado y sellado por el Director de la Institución Educativa y por la Unidad de Gestión Educativa (UGEL) de su jurisdicción.
+SE5100D322;Servicio;Ads. Admisión Modalidad Especial: Dos Primeros Puestos de Educación Secundaria.;5;Pago por derechos de inscripción.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;1;Solicitud dirigida al Rector.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;2;Presentar Documento Nacional de Identidad DNI (*).
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;3;Certificado de estudios secundarios concluidos en original.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;4;Copia de la Ficha Técnica del Registro Nacional del Deporte como deportista afiliado calificado como destacado, otorgada por el Instituto Peruano del Deporte.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;5;Constancia expedida por el IPD de la propuesta de la respectiva Federación Nacional previa evaluación, según se trate de la disciplina deportiva para su incorporación como estudiante universitario regular.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;6;Declaración Jurada de no haber accedido a educación superior no universitaria o universitaria haciendo valer su calidad de deportista de alto nivel no profesional.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;7;Carta de compromiso para representar a la UNSAAC, en competencias deportivas en la que él o ella intervenga.
+SE5100D201;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Deportistas Calificados Destacados.;8;Pago por derechos de inscripción.
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;1;Solicitud dirigida al Rector .
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;2;Presentar Documento Nacional de Identidad DNI(*).
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;3;Certificado de estudios secundarios concluidos (EBR o EBA) en original.
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;4;Certificado de Discapacidad expedido por una Institución del Ministerio de Salud, reconocida por Ley y Resolución Ejecutiva de Inscripción actualizada en el Registro Nacional de la Persona con Discapacidad – CONADIS.
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;5;Declaración Jurada de no haber accedido a educación superior no universitaria o universitaria haciendo valer su calidad de Persona con Discapacidad.
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;6;Certificado electrónico de carecer de antecedentes penales.
+SE51001804;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Personas con Discapacidad (**).;7;Pago por derechos de inscripción.
+SE51009AF8;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Víctimas de Terrorismo (**).;1;Solicitud dirigida al Rector.
+SE51009AF8;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Víctimas de Terrorismo (**).;2;Certificado de estudios secundarios concluidos (EBR o EBA) en original.
+SE51009AF8;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Víctimas de Terrorismo (**).;3;Certificado de acreditación expedido por el Consejo de Reparaciones que reconozca como beneficiario del régimen indemnizatorio al postulante.
+SE51009AF8;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Víctimas de Terrorismo (**).;4;Certificado electrónico de no tener antecedentes penales.
+SE51009AF8;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Víctimas de Terrorismo (**).;5;Declaración Jurada de no haber accedido a educación superior no universitaria o universitaria haciendo valer su derecho de Víctima del Terrorismo.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);1;Solicitud dirigida al Rector.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);2;Partida de Nacimiento Original (**).
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);3;Certificado de estudios secundarios concluidos en original donde acredite haber realizado los cinco años de estudios en la comunidad nativa de origen o cercana a ella.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);4;Documento que acredite haber ocupado el primer o segundo lugar a nivel de su comunidad nativa de origen.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);5;Declaración Jurada de no haber accedido a educación superior no universitaria o universitaria haciendo valer su derecho de pertenecer a organizaciones nativas.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);6;Documento de acreditación de residencia o pertenencia a una de las Comunidades representadas por el Organismo Nativo.
+SE5100E051;Servicio;Ads. Proceso de Admisión para estudios de Pregrado. Convenios Aprobados por Consejo Universitario. (***);7;Pago por derechos de inscripción.
+SE51003A9E;Servicio;Constancia de Ingreso.;1;Solicitud dirigida al Rector.
+SE51003A9E;Servicio;Constancia de Ingreso.;2;Pago por derechos de constancia.
+SE5100F2C7;Servicio;Duplicado de Carné de Postulante.;1;Pago por derechos de duplicado de carné.
+SE51004F74;Servicio;Matrícula de Ingresante;1;Registrar matricula vía internet (Centro de Cómputo)
+SE51004F74;Servicio;Matrícula de Ingresante;2;"Constancia de vacunación de Hepatitis ""B"" ingresantes a la Escuela Profesional de Medicina Humana."
+SE51004F74;Servicio;Matrícula de Ingresante;3;Pago por derechos de: - Examen Médico S/.70.00 - Carné universitario S/.17.00 - Carné de Biblioteca S/.6.00 - Matrícula S/.20.00
+SE5100DB61;Servicio;Matrícula de Alumnos Regulares;1;Figurar en el sistema como alumno regular.
+SE5100DB61;Servicio;Matrícula de Alumnos Regulares;2;No ser deudor de ninguna dependencia de la UNSAAC
+SE5100DB61;Servicio;Matrícula de Alumnos Regulares;3;"Pago por derechos de matrícula según escala: - Escala ""A"" Invictos S/. 20.00 - Escala ""B"": Por una asignatura desaprobada por crédito: S/. 2.50 Por 02 asignaturas desaprobadas por crédito: S/. 4.50 Por 03 asignaturas desaprobadas a más por crédito S/. 8.50 - Escala ""C"" Estudiantes que desaprobaron todas las asignaturas o no se presentaron a ninguna evaluación en un semestre o más por crédito: S/. 12.50"
+SE5100EA8B;Servicio;Matrícula de Alumno con Traslado Externo;1;Formato de matrícula llenado y visado por el Director de la Escuela Profesional
+SE5100EA8B;Servicio;Matrícula de Alumno con Traslado Externo;2;Copia simple de la resolución que aprueba el traslado.
+SE5100EA8B;Servicio;Matrícula de Alumno con Traslado Externo;3;Pago por derechos de matrícula.
+SE510040F5;Servicio;Matrícula Especial que no conlleva a la obtención de Título Profesional (*);1;Solicitud dirigida al Rector, indicando los cursos de acuerdo al catálogo de asignaturas que se ofrecen en el semestre.
+SE510040F5;Servicio;Matrícula Especial que no conlleva a la obtención de Título Profesional (*);2;Número de DNI, pasaporte o carné de extranjería.
+SE510040F5;Servicio;Matrícula Especial que no conlleva a la obtención de Título Profesional (*);3;Copia de los documentos académicos que acrediten estudios realizados, grado ó título profesional obtenido.
+SE510040F5;Servicio;Matrícula Especial que no conlleva a la obtención de Título Profesional (*);4;Pago por derechos de matrícula según escala: - Estudiantes de la UNSAAC, por crédito S/. 2.50 - Estudiantes de otras universidades, por crédito S/. 4.50 - Egresados, por crédito S/. 8.50 - Estudiantes Extranjeros, por crédito S/. 12.50
+SE510037B6;Servicio;Matrícula de Graduados o Titulados;1;Copia simple de la Resolución de Adjudicación de Vacante.
+SE510037B6;Servicio;Matrícula de Graduados o Titulados;2;Formato de matrícula llenado y visado por el Director de la Escuela Profesional.
+SE510037B6;Servicio;Matrícula de Graduados o Titulados;3;Pago por derechos de matrícula.
+SE5100D179;Servicio;Reinicio de Estudios;1;Solicitud dirigida al Rector.
+SE5100D179;Servicio;Reinicio de Estudios;2;Constancia de notas del último semestre cursado.
+SE5100D179;Servicio;Reinicio de Estudios;3;Pago por derechos de reinicio de estudios
+SE5100D179;Servicio;Reinicio de Estudios;4;Si el caso lo requiere, presentar la constancia de homologación o convalidación
+SE51004D55;Servicio;Certificado de Estudios;1;Solicitud dirigida al Rector.
+SE51004D55;Servicio;Certificado de Estudios;2;Fotografías tamaño carné a color de acuerdo al número de hojas.
+SE51004D55;Servicio;Certificado de Estudios;3;Ficha de seguimiento académico
+SE51004D55;Servicio;Certificado de Estudios;4;Pago por derechos de certificado: - Por Semestre a partir del año 1985 S/. 9.00 - Por Semestre desde el año 1974 a 1984 S/. 21.00 - Por año antes de 1974 S/. 76.00
+SE51002B1A;Servicio;Carta de Presentación de Decano;1;Solicitud dirigida al Rector.
+SE51002B1A;Servicio;Carta de Presentación de Decano;2;Ficha de seguimiento académico.
+SE51002B1A;Servicio;Carta de Presentación de Decano;3;Pago por derechos de Tramite.
+SE51008F61;Servicio;Constancia de Estudios;1;Solicitud dirigida al Rector.
+SE51008F61;Servicio;Constancia de Estudios;2;Constancia de matrícula.
+SE51008F61;Servicio;Constancia de Estudios;3;Pago por derechos de trámite.
+SE5100B580;Servicio;Constancia de Créditos Acumulados o de Egresado;1;Solicitud dirigida al Rector.
+SE5100B580;Servicio;Constancia de Créditos Acumulados o de Egresado;2;Ficha de Seguimiento Académico.
+SE5100B580;Servicio;Constancia de Créditos Acumulados o de Egresado;3;Pago por derechos de constancia.
+SE510073ED;Servicio;Constancia de Tercio, Quinto y Décimo Superior;1;Solicitud dirigida al Rector.
+SE510073ED;Servicio;Constancia de Tercio, Quinto y Décimo Superior;2;Informe del Centro de Cómputo del Cuadro de Promedio Aritmético del semestre académico concluido.
+SE510073ED;Servicio;Constancia de Tercio, Quinto y Décimo Superior;3;Pago por derechos de constancia.
+SE5100DCFE;Servicio;Constancia de no ser deudor a la Universidad;1;Solicitud dirigida al Rector.
+SE5100DCFE;Servicio;Constancia de no ser deudor a la Universidad;2;Pago por derechos de constancia.
+SE5100C57C;Servicio;Duplicado de Constancia de Matrícula;1;Solicitud dirigida al Rector.
+SE5100C57C;Servicio;Duplicado de Constancia de Matrícula;2;Pago por derechos de duplicado de constancia.
+SE510014AE;Servicio;Duplicado de Constancia de Notas;1;Solicitud dirigida al Rector.
+SE510014AE;Servicio;Duplicado de Constancia de Notas;2;Pago por derechos de duplicado de constancia de notas.
+SE51001442;Servicio;Duplicado de Acta de Evaluación;1;Pago por derechos de duplicado de Acta.
+SE51001442;Servicio;Duplicado de Acta de Evaluación;2;Autorización escrita del Director de Departamento Académico.
+SE510080D9;Servicio;Certificación de Diploma Original;1;Diploma Original
+SE510080D9;Servicio;Certificación de Diploma Original;2;Pago por derechos de certificación
+SE5100FD64;Servicio;Certificación de Copia de Diploma;1;Diploma Original solo para verificar.
+SE5100FD64;Servicio;Certificación de Copia de Diploma;2;Copia simple del Diploma.
+SE5100FD64;Servicio;Certificación de Copia de Diploma;3;Pago por derechos de certificación.
+SE5100E4E4;Servicio;Ficha de Seguimiento Académico;1;Pago por derechos de ficha de seguimiento.
+SE510018CA;Servicio;Carné Universitario;1;Tener matrícula vigente.
+SE510018CA;Servicio;Carné Universitario;2;Imagen digitalizada con las siguientes características: -Imagen a color con fondo blanco. -Tomada de frente, sin gorra y sin gafas o lentes de color oscuro -Nombre del archivo: Código del estudiante -Extensión: .jpg -Dimensiones: 240 x 288 pixeles. -Resolución mínima de 300 dpi -Tamaño del archivo, no mayor a 50 Kb. -Sin sellos ni enmendaduras. -La imagen debe enfocarse en el rostro del estudiante a partir de los hombros -No mostrar medio cuerpo.
+SE510018CA;Servicio;Carné Universitario;3;La imagen digitalizada y el recibo de pago escaneado, enviar vía correo electrónico a la dirección: servicios.académicos@unsaac.edu.pe. Desde su correo institucional
+SE510018CA;Servicio;Carné Universitario;4;Pago por derechos de carné universitario.
+SE510018D2;Servicio;Duplicado de Carné Universitario;1;Solicitud dirigida al Rector.
+SE510018D2;Servicio;Duplicado de Carné Universitario;2;Declaración Jurada por pérdida o sustracción de Carné Universitario.
+SE510018D2;Servicio;Duplicado de Carné Universitario;3;Pago por duplicado de carné.
+SE5100706D;Servicio;Copia Visada de Sílabos;1;Solicitud dirigida al Rector.
+SE5100706D;Servicio;Copia Visada de Sílabos;2;Pago por sílabos.
+SE51004AB9;Servicio;Carné de Biblioteca;1;Pago por derechos de carné.
+SE51002AD0;Servicio;Duplicado carné de Biblioteca para alumnos regulares;1;Formato de Biblioteca Central llenado.
+SE51002AD0;Servicio;Duplicado carné de Biblioteca para alumnos regulares;2;Declaración Jurada de pérdida de carné de Biblioteca.
+SE51002AD0;Servicio;Duplicado carné de Biblioteca para alumnos regulares;3;Pago por derechos de duplicado de carné de Biblioteca.
+SE51008E52;Servicio;Carné de Biblioteca para Egresados;1;Llenar formato de Biblioteca Central.
+SE51008E52;Servicio;Carné de Biblioteca para Egresados;2;Presentar Documento Nacional de Identidad (DNI)*
+SE51008E52;Servicio;Carné de Biblioteca para Egresados;3;Copia de DNI del garante.
+SE51008E52;Servicio;Carné de Biblioteca para Egresados;4;Pago por derechos de carné.
+SE5100CE66;Servicio;Carné de Biblioteca para Docentes o Administrativos;1;Llenar el Formato de Biblioteca Central.
+SE5100CE66;Servicio;Carné de Biblioteca para Docentes o Administrativos;2;Presentar Documento Nacional de Identidad (DNI)*
+SE5100CE66;Servicio;Carné de Biblioteca para Docentes o Administrativos;3;Pago por derechos de carné.
+SE51007FF3;Servicio;Carné de Biblioteca para Docentes Contratados;1;Formato llenado de Biblioteca Central.
+SE51007FF3;Servicio;Carné de Biblioteca para Docentes Contratados;2;Presentar Documento Nacional de Identidad (DNI)*
+SE51007FF3;Servicio;Carné de Biblioteca para Docentes Contratados;3;Copia de DNI del garante.
+SE51007FF3;Servicio;Carné de Biblioteca para Docentes Contratados;4;Pago por derechos de carné.
+SE510075F4;Servicio;Atención a Visitantes;1;Documento de Identidad (pasaporte o cané de extranjería).
+SE510075F4;Servicio;Atención a Visitantes;2;Documento de acreditación de la Institución a la que pertenece.
+SE51006397;Servicio;Pase para Escolares;1;DNI o carné de estudiante, para verificar su identidad.
+SE5100E38E;Servicio;Rectificación de Nombre en Base de Datos del Centro de Computo.;1;Solicitud dirigida al Rector.
+SE5100E38E;Servicio;Rectificación de Nombre en Base de Datos del Centro de Computo.;2;Número del Documento Nacional de Identidad DNI.
+SE5100E38E;Servicio;Rectificación de Nombre en Base de Datos del Centro de Computo.;3;Pago por derechos de tramite.
+SE510057CA;Servicio;Nombramiento de Asesor e inscripción de Tema de Tesis o Trabajo de Investigación.;1;Solicitud dirigida al Rector.
+SE510057CA;Servicio;Nombramiento de Asesor e inscripción de Tema de Tesis o Trabajo de Investigación.;2;Dos ejemplares del Plan de Tesis refrendado por el Asesor.
+SE510057CA;Servicio;Nombramiento de Asesor e inscripción de Tema de Tesis o Trabajo de Investigación.;3;Carta de Aceptación del Asesor.
+SE510057CA;Servicio;Nombramiento de Asesor e inscripción de Tema de Tesis o Trabajo de Investigación.;4;Ficha de Seguimiento Académico (***)
+SE510057CA;Servicio;Nombramiento de Asesor e inscripción de Tema de Tesis o Trabajo de Investigación.;5;Pago por derechos de trámite.
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;1;Solicitud dirigida al Rector.
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;2;Informe del Asesor
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;3;Resolución de Aprobación de Expediente de Título.
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;4;ejemplares de tesis anillado.
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;5;Certificado de Originalidad de la Tesis , firmado por el Asesor (*).
+SE5100CBB9;Servicio;Nombramiento de Dictaminadores de Tesis;6;Pago por derechos de trámite.
+SE5100E625;Servicio;Determinación de Fecha, Hora y Lugar para Sustentación de Tesis o Examen de Suficiencia Profesional o Examen por Servicios a Nivel Profesional.;1;Solicitud dirigida al Rector.
+SE5100E625;Servicio;Determinación de Fecha, Hora y Lugar para Sustentación de Tesis o Examen de Suficiencia Profesional o Examen por Servicios a Nivel Profesional.;2;Copia de la Resolución de Aprobación de Dictamen de Tesis.
+SE5100E625;Servicio;Determinación de Fecha, Hora y Lugar para Sustentación de Tesis o Examen de Suficiencia Profesional o Examen por Servicios a Nivel Profesional.;3;ejemplares de tesis o dos ejemplares de informe técnico según modalidad optada por el graduado. - En caso de la Modalidad de Suficiencia Profesional: Desarrollo del Temario (Examen escrito u oral) solo en forma individual ante jurado.
+SE5100E625;Servicio;Determinación de Fecha, Hora y Lugar para Sustentación de Tesis o Examen de Suficiencia Profesional o Examen por Servicios a Nivel Profesional.;4;Pago por derechos de trámite
+SE510085A1;Servicio;Rotulado de Diploma de Título Profesional;1;Solicitud dirigida al Rector.
+SE510085A1;Servicio;Rotulado de Diploma de Título Profesional;2;Dos fotografías a color tamaño carné de 4 cm de alto x 3 cm de ancho (terno oscuro y camisa blanca).
+SE510085A1;Servicio;Rotulado de Diploma de Título Profesional;3;Dos ejemplares de Tesis empastada (Uno para la Biblioteca Especializada de la Escuela Profesional correspondiente y Otro para el Repositorio Institucional).
+SE510085A1;Servicio;Rotulado de Diploma de Título Profesional;4;Constancia de Depósito del Repositorio Institucional (Previa entrega de un ejemplar de Tesis empastada más un CD).
+SE510085A1;Servicio;Rotulado de Diploma de Título Profesional;5;Pago por derechos de rotulado de diploma.
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;1;Solicitud dirigida al Rector.
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;2;Constancia de la Denuncia Policial.
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;3;Constancia de inscripción de grado o título expedida por el Registro Nacional de Grados y Títulos - SUNEDU (Constancia de inscripción en línea).
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;4;Número de Resolución que confiere el grado académico, título profesional, título de segunda especialidad, según sea el caso.
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;5;Dos fotografías a color tamaño pasaporte (terno oscuro y camisa blanca).
+SE510053AA;Servicio;Duplicado de diplomas de grado o título: Por Motivo de Pérdida del Original.;6;Pago por derechos de duplicado de Diploma. (*).
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;1;Solicitud dirigida al Rector.
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;2;Diploma original deteriorado o mutilado.
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;3;Constancia de inscripción de grado o título expedida por el Registro Nacional de Grados y Títulos - SUNEDU (Constancia de inscripción en línea).
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;4;Número de Resolución que confiere el grado académico, título profesional, título de segunda especialidad, según sea el caso.
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;5;Dos fotografías a color tamaño pasaporte (terno oscuro y camisa blanca).
+SE5100BC2C;Servicio;Duplicado de diplomas de grado o título: Por motivo de Deterioro o Mutilación del Diploma Original.;6;Pago por derechos de duplicado de Diploma. (*).
+SE5100ACA6;Servicio;Anotación Marginal en diploma de Grados Académicos, Título Profesional y Título de Segunda Especialidad.;1;Solicitud dirigida al Rector, peticionando la anotación marginal en el diploma de grado académico, título profesional o título de segunda especialidad incluyendo los datos a corregir.
+SE5100ACA6;Servicio;Anotación Marginal en diploma de Grados Académicos, Título Profesional y Título de Segunda Especialidad.;2;Copia de la Resolución Rectoral que dispone la corrección de errores o rectificación de nombre.
+SE5100ACA6;Servicio;Anotación Marginal en diploma de Grados Académicos, Título Profesional y Título de Segunda Especialidad.;3;Constancia de inscripción de grados y títulos expedida por el Registro Nacional de Grados y Títulos de la SUNEDU (Constancia de inscripción en línea).
+SE5100ACA6;Servicio;Anotación Marginal en diploma de Grados Académicos, Título Profesional y Título de Segunda Especialidad.;4;Diploma original de Grado Académico, Título Profesional o Título de Segunda Especialidad.
+SE5100ACA6;Servicio;Anotación Marginal en diploma de Grados Académicos, Título Profesional y Título de Segunda Especialidad.;5;Pago por derechos correspondientes.
+SE510003FA;Servicio;Proceso de Admisión a Maestrías;1;Solicitud de Pre-inscripción vía internet(*) .
+SE510003FA;Servicio;Proceso de Admisión a Maestrías;2;Copia de diploma de Grado de Bachiller.
+SE510003FA;Servicio;Proceso de Admisión a Maestrías;3;Perfil de investigación. (*).
+SE510003FA;Servicio;Proceso de Admisión a Maestrías;4;Declaración Jurada de : Capacidad de pago, no ser deudor a la Escuela de Posgrado y veracidad y exactitud de información escrita en la solicitud de inscripción del postulante. (*).
+SE510003FA;Servicio;Proceso de Admisión a Maestrías;5;Pago por derechos de inscripción.
+SE5100A8DF;Servicio;Proceso de Admisión a Doctorados;1;Solicitud de Pre-inscripción vía internet(*)
+SE5100A8DF;Servicio;Proceso de Admisión a Doctorados;2;Copia de diploma de Grado de Maestro.
+SE5100A8DF;Servicio;Proceso de Admisión a Doctorados;3;Perfil de investigación. (*)
+SE5100A8DF;Servicio;Proceso de Admisión a Doctorados;4;Declaración Jurada de : capacidad de pago, de no ser deudor a la Escuela de Posgrado y de veracidad y exactitud de información escrita en la solicitud de inscripción del postulante (*)
+SE5100A8DF;Servicio;Proceso de Admisión a Doctorados;5;Pago por derechos de inscripción.
+SE51002D8F;Servicio;Matrícula y Derechos de Enseñanza en Maestría;1;Constancia de ingreso.
+SE51002D8F;Servicio;Matrícula y Derechos de Enseñanza en Maestría;2;No ser deudor a la Escuela de Posgrado
+SE51002D8F;Servicio;Matrícula y Derechos de Enseñanza en Maestría;3;Pagos según cronograma (**). - Derechos de Matrícula: S/. 400.00 por semestre - Derechos de Enseñanza: S/. 5,200.00 - Pago bimestral S/. 1,300.00
+SE5100FD85;Servicio;Matrícula y Derechos de Enseñanza en Doctorados;1;Constancia de ingreso.
+SE5100FD85;Servicio;Matrícula y Derechos de Enseñanza en Doctorados;2;No ser deudor por ningún concepto a la Escuela de Posgrado.
+SE5100FD85;Servicio;Matrícula y Derechos de Enseñanza en Doctorados;3;Pagos según cronograma (**).
+SE5100C76A;Servicio;Reinicio de Estudios en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+SE5100C76A;Servicio;Reinicio de Estudios en Maestría o Doctorado;2;Pago por derecho de reinicio de estudios .
+SE510036E7;Servicio;Homologación de Asignaturas en Maestría o Doctorado.;1;Solicitud dirigida al Rector.
+SE510036E7;Servicio;Homologación de Asignaturas en Maestría o Doctorado.;2;Certificado de estudios de maestría o doctorado.
+SE510036E7;Servicio;Homologación de Asignaturas en Maestría o Doctorado.;3;Pago por derechos de homologación.
+SE510087F6;Servicio;Cursos Dirigidos en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+SE510087F6;Servicio;Cursos Dirigidos en Maestría o Doctorado;2;Pago por derechos de curso dirigido por asignatura .
+SE51007460;Servicio;Inscripción del Proyecto de Tesis y Nombramiento de Asesor en Maestría o Doctorado;1;Solicitud dirigida al Rector.
+SE51007460;Servicio;Inscripción del Proyecto de Tesis y Nombramiento de Asesor en Maestría o Doctorado;2;Un ejemplar anillado del Proyecto de Tesis para Maestría o Doctorado, refrendado por el Asesor (*)
+SE51007460;Servicio;Inscripción del Proyecto de Tesis y Nombramiento de Asesor en Maestría o Doctorado;3;Carta escrita de aceptación por el asesor.
+SE51007460;Servicio;Inscripción del Proyecto de Tesis y Nombramiento de Asesor en Maestría o Doctorado;4;Hoja de rúbrica con la evaluación favorable del proyecto de tesis firmado por el Asesor (**)
+SE51007460;Servicio;Inscripción del Proyecto de Tesis y Nombramiento de Asesor en Maestría o Doctorado;5;Pago por derechos de trámite.
+SE5100F9C3;Servicio;Aprobación de Expediente para optar al Grado Académico de Maestro o Doctor;1;Solicitud dirigida al Rector.
+SE5100F9C3;Servicio;Aprobación de Expediente para optar al Grado Académico de Maestro o Doctor;2;Certificado de dominio de idioma extranjero preferentemente el idioma Ingles o lengua nativa, con un mínimo de 180 horas. Un (01) idioma caso de maestro y dos (02) idiomas caso de doctor.
+SE5100F9C3;Servicio;Aprobación de Expediente para optar al Grado Académico de Maestro o Doctor;3;Una fotografía tamaño carné (terno oscuro y camisa blanca en fondo blanco).
+SE5100F9C3;Servicio;Aprobación de Expediente para optar al Grado Académico de Maestro o Doctor;4;Pago por derechos de Grado de Maestro o Doctor (en caso de exoneración adjuntar la resolución de la Unidad de Talento Humano).
+SE51002A5D;Servicio;Nombramiento de Dictaminadores de Tesis para Maestría, Doctorado;1;Solicitud dirigida al Rector.
+SE51002A5D;Servicio;Nombramiento de Dictaminadores de Tesis para Maestría, Doctorado;2;Hoja de rubrica con la evaluación favorable de la Tesis firmada por el Asesor (Anexo 4) proporcionado por la Escuela de Posgrado(*)
+SE51002A5D;Servicio;Nombramiento de Dictaminadores de Tesis para Maestría, Doctorado;3;Dos ejemplares anillados del informe final de la Tesis (Anexo N° 2) (**)
+SE51002A5D;Servicio;Nombramiento de Dictaminadores de Tesis para Maestría, Doctorado;4;Certificado de Originalidad de la Tesis , firmado por el Asesor (***)
+SE51002A5D;Servicio;Nombramiento de Dictaminadores de Tesis para Maestría, Doctorado;5;Pago por derechos de trámite.
+SE5100CEAA;Servicio;Determinación de fecha, hora y lugar para sustentación de tesis de Maestría, Doctorado;1;Solicitud dirigida al Rector (*)
+SE5100CEAA;Servicio;Determinación de fecha, hora y lugar para sustentación de tesis de Maestría, Doctorado;2;Informe favorable de los dictaminantes..
+SE5100CEAA;Servicio;Determinación de fecha, hora y lugar para sustentación de tesis de Maestría, Doctorado;3;Cinco ejemplares anillados de tesis en borrador.
+SE5100CEAA;Servicio;Determinación de fecha, hora y lugar para sustentación de tesis de Maestría, Doctorado;4;Pago por derechos de trámite.
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;1;Solicitud dirigida al Rector.
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;2;Informe del Presidente del Jurado de Grado de levantamiento de observaciones (*)
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;3;Dos fotografías a color tamaño carné de 4 de alto x 3 de ancho (terno oscuro y camisa blanca).
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;4;Un ejemplar de Tesis empastada (Para la Biblioteca de la Escuela de Posgrado - Biblioteca Central).
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;5;Constancia de Depósito de tesis y/o trabajo de investigación en CD (Tesis digital, reporte de similitud de turnitin completo y autorización para su publicación)
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;6;Un ejemplar del artículo científico (para ingresantes a partir del año 2017).
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;7;Constancia de inscripción de Grado de Bachiller expedido por el Registro Nacional de Grados y Títulos (SUNEDU) constancia en línea.
+SE51004508;Servicio;Rotulado de diploma de Grado de Maestro, Doctor y Título .;8;Pago por derechos de rotulado de diploma.
+SE5100A398;Servicio;Acto de Juramentación o Promesa de Honor para Pre-grado y Posgrado;1;Solicitud dirigida al Rector.
+SE5100A398;Servicio;Acto de Juramentación o Promesa de Honor para Pre-grado y Posgrado;2;Pago por derechos de medalla, solapera, alquiler de toga y birrete.
+SE51002D31;Servicio;Certificado de Estudios de Maestría o Doctorado.;1;Solicitud dirigida al Rector.
+SE51002D31;Servicio;Certificado de Estudios de Maestría o Doctorado.;2;Ficha de seguimiento académico
+SE51002D31;Servicio;Certificado de Estudios de Maestría o Doctorado.;3;- Pago por derechos de certificados de Maestría o Doctorado.
+SE5100E2CC;Servicio;Constancia de Estudios de Maestría o Doctorado.;1;Solicitud dirigida al Rector.
+SE5100E2CC;Servicio;Constancia de Estudios de Maestría o Doctorado.;2;Pago por derechos de constancia de estudios de Maestría o Doctorado.
+SE51001BC6;Servicio;Acta Adicional de Estudios de Maestría o Doctorado. (*);1;Solicitud dirigida al Rector.
+SE51001BC6;Servicio;Acta Adicional de Estudios de Maestría o Doctorado. (*);2;Pago por derechos de acta adicional de Maestría o Doctorado.
+SE51001F09;Servicio;Sílabos de Estudios en Maestrías o Doctorados;1;Solicitud dirigida al Rector.
+SE51001F09;Servicio;Sílabos de Estudios en Maestrías o Doctorados;2;Pago por derechos de sílabos de Maestría o Doctorado
+SE51009B57;Servicio;Constancia de No Ser Deudor a la Escuela de Posgrado;1;Solicitud dirigida al Rector.
+SE51009B57;Servicio;Constancia de No Ser Deudor a la Escuela de Posgrado;2;Pago por derechos de constancia.
+SE5100541A;Servicio;Ficha de Seguimiento de Maestría y Doctorado;1;Solicitud dirigida al Rector.
+SE5100541A;Servicio;Ficha de Seguimiento de Maestría y Doctorado;2;Pago por Derechos de ficha de seguimiento.
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;1;Inscripción Vía internet
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;2;Copia del Título Profesional registrado en la SUNEDU.
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;3;Hoja de vida no documentada.
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;4;DNI o Carné de Extranjería o Pasaporte. (*)
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;5;Declaración Jurada de: Capacidad de pago, de no ser deudor a la Escuela de Posgrado, veracidad y exactitud de información escrita en la solicitud de inscripción del postulante.
+SE51006299;Servicio;Proceso de Admisión a Segunda Especialidad Profesional;6;Pago por derechos de admisión.
+SE51006AAD;Servicio;Matrícula Regular en Segunda Especialidad Profesional;1;No ser deudor por ningún concepto a la Escuela de Posgrado.
+SE51006AAD;Servicio;Matrícula Regular en Segunda Especialidad Profesional;2;Pago por derechos de matricula.
+SE51002DA5;Servicio;Derechos de enseñanza Segunda Especialidad: Educación Especial y Conservación y Restauración de Inmuebles;1;No ser deudor por ningún concepto a la Escuela de Posgrado.
+SE51002DA5;Servicio;Derechos de enseñanza Segunda Especialidad: Educación Especial y Conservación y Restauración de Inmuebles;2;Pago por derechos de enseñanza mensual.
+SE51009348;Servicio;Certificado de Estudios de la Segunda Especialidad Profesional;1;Solicitud dirigida al Rector.
+SE51009348;Servicio;Certificado de Estudios de la Segunda Especialidad Profesional;2;Ficha de seguimiento académico
+SE51009348;Servicio;Certificado de Estudios de la Segunda Especialidad Profesional;3;Pago por derechos de certificado.
+SE51006433;Servicio;Inscripción de Proyecto de Tesis y Nombramiento de Asesor en Segunda Especialidad Profesional;1;Solicitud dirigida al Rector.
+SE51006433;Servicio;Inscripción de Proyecto de Tesis y Nombramiento de Asesor en Segunda Especialidad Profesional;2;Un ejemplar Anillado del proyecto de tesis de Segunda Especialidad Profesional, con visto bueno del Asesor (**)
+SE51006433;Servicio;Inscripción de Proyecto de Tesis y Nombramiento de Asesor en Segunda Especialidad Profesional;3;Carta de aceptación escrita y firmada por el Asesor.
+SE51006433;Servicio;Inscripción de Proyecto de Tesis y Nombramiento de Asesor en Segunda Especialidad Profesional;4;- Hoja de rúbrica con la evaluación favorable del proyecto de tesis firmado por el Asesor (***)
+SE51006433;Servicio;Inscripción de Proyecto de Tesis y Nombramiento de Asesor en Segunda Especialidad Profesional;5;Pago por derechos de Inscripción de Proyecto de Tesis.
+SE5100E859;Servicio;Nombramiento de Dictaminadores de Tesis para optar el Título de Segunda Especialidad Profesional.;1;Solicitud dirigida al Rector.
+SE5100E859;Servicio;Nombramiento de Dictaminadores de Tesis para optar el Título de Segunda Especialidad Profesional.;2;Constancia de notas del último semestre cursado.
+SE5100E859;Servicio;Nombramiento de Dictaminadores de Tesis para optar el Título de Segunda Especialidad Profesional.;3;Dos ejemplares anillados del informe final de la tesis firmados por el Asesor.
+SE5100E859;Servicio;Nombramiento de Dictaminadores de Tesis para optar el Título de Segunda Especialidad Profesional.;4;Certificado de Originalidad de la Tesis , firmado por el Asesor.
+SE5100E859;Servicio;Nombramiento de Dictaminadores de Tesis para optar el Título de Segunda Especialidad Profesional.;5;Pago por derechos de trámite.
+SE51008E62;Servicio;Determinación de fecha, hora y lugar para Sustentación de Tesis de Segunda Especialidad Profesional;1;Solicitud dirigida al Rector.
+SE51008E62;Servicio;Determinación de fecha, hora y lugar para Sustentación de Tesis de Segunda Especialidad Profesional;2;Informe favorable de los dictaminadores.
+SE51008E62;Servicio;Determinación de fecha, hora y lugar para Sustentación de Tesis de Segunda Especialidad Profesional;3;Cinco ejemplares anillados de tesis.
+SE51008E62;Servicio;Determinación de fecha, hora y lugar para Sustentación de Tesis de Segunda Especialidad Profesional;4;Pago por derechos de trámite.
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;1;Solicitud dirigida al Rector.
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;2;Informe del Presidente del Jurado evaluador del levantamiento de observaciones.
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;3;Dos fotografías tamaño carné de 4 de alto x 3 de ancho (terno oscuro y camisa blanca).
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;4;Dos ejemplares de Tesis empastada (uno para la Biblioteca de la Escuela de Posgrado y otro para el Repositorio Institucional).
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;5;Constancia de Depósito del Repositorio Institucional (Previa entrega de un ejemplar de Tesis empastada más un CD).
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;6;Un ejemplar del artículo científico (para ingresantes a partir del año 2017) .
+SE510012AE;Servicio;Rotulado de diploma de Título de Segunda Especialidad Profesional.;7;Pago por derechos de rotulado de diploma.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;1;Constancia de Inscripción vía internet (CONSEJO NACIONAL DE RESIDENTADO MEDICO CONAREME).
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;2;Solicitud de postulación inscripción (con foto pegada). Según lo establecido por CONAREME.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;3;Declaración Jurada con firma legalizada ante Notario Público.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;4;Título de MEDICO CIRUJANO (copia autenticada por Secretaría General de la Universidad de origen, por la Universidad que revalidó el título o por la SUNEDU y reconocido por el COLEGIO MEDICO DEL PERU Ley Nro. 30453.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;5;Constancia de Registro y Habilidad Profesional expedida por el Colegio Médico del Perú (original).
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;6;Documento emitido por la Universidad que acredite que el postulante pertenece al quinto superior en pregrado de Medicina Humana, incluyendo en la calificación del internado.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;7;Documento emitido por la Universidad que consigne el promedio de notas obtenido por el postulante en el pregrado, que incluya la calificación del internado.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;8;Resolución de SECIGRA o SERUMS (copia simple).
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;9;Certificado de Salud Física y Certificado Médico de Salud Mental (originales) no mayor de 3 meses.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;10;Constancia de haber rendido el Examen Nacional de Medicina (ENAM).
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;11;Constancia de trabajo como médico cirujano, en el caso de tener dos a más años en el primer nivel de atención de un establecimiento de salud del sector público, emitida por la autoridad correspondiente.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;12;Tres (03) fotografías de frente a color fondo blanco, TAMAÑO CARNÉ.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;13;Copia de DNI legalizada o carné de extranjería.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;14;Pago por derechos de inscripción a CONAREME.
+SE510092BC;Servicio;Residentado Médico: Inscripción al Concurso de Admisión Programa de Segunda Especialización de Medicina Humana - Residentado Médico;15;Pago por derecho a Examen escrito cuenta de la Universidad Católica de Santa María.
+SE5100820E;Servicio;Residentado Médico: Matrícula en Segunda Especialización de Medicina Humana - Residentado Médico.;1;Constancia de ingreso.
+SE5100820E;Servicio;Residentado Médico: Matrícula en Segunda Especialización de Medicina Humana - Residentado Médico.;2;Pago por derecho de matrícula anual.
+SE5100C92C;Servicio;Residentado Médico: Mensualidad en Segunda Especialización de Medicina Humana - Residentado Médico.;1;Constancia de ingreso.
+SE5100C92C;Servicio;Residentado Médico: Mensualidad en Segunda Especialización de Medicina Humana - Residentado Médico.;2;Pago por derecho de pensión mensual.

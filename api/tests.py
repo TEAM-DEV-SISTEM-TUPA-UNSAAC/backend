@@ -1,4 +1,6 @@
+from csv import DictReader
 from decimal import Decimal
+from io import StringIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,6 +10,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import IntegrityError
 from django.db.models import ProtectedError
 from django.test import SimpleTestCase, TestCase
@@ -723,3 +726,79 @@ class ProcedimientoListAPITest(TestCase):
             res = self.client.get(self.url)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()['count'], 5)
+
+
+class ImportTupaTest(TestCase):
+    def test_importa_csv_oficiales_y_actualiza_sin_duplicar(self):
+        salida = StringIO()
+        call_command('import_tupa', stdout=salida)
+        self.assertEqual(Procedimiento.objects.count(), 115)
+        self.assertEqual(Requisito.objects.count(), 439)
+
+        admision = Procedimiento.objects.get(codigo='PA51000A49')
+        requisito_dni = admision.requisitos.get(orden=2)
+        Procedimiento.objects.filter(pk=admision.pk).update(denominacion='Nombre anterior')
+        Requisito.objects.filter(pk=requisito_dni.pk).update(descripcion='Texto anterior')
+
+        call_command('import_tupa', stdout=salida)
+        self.assertEqual(Procedimiento.objects.count(), 115)
+        self.assertEqual(Requisito.objects.count(), 439)
+        self.assertEqual(Categoria.objects.count(), 20)
+        self.assertEqual(UnidadResponsable.objects.count(), 13)
+        self.assertEqual(Sede.objects.count(), 15)
+        self.assertEqual(Procedimiento.sedes_presentacion.through.objects.count(), 559)
+        self.assertEqual(Procedimiento.objects.filter(canal_virtual=True).count(), 64)
+        self.assertEqual(Procedimiento.objects.filter(canal_virtual=False).count(), 51)
+        self.assertEqual(Procedimiento.objects.filter(modalidad='VIRTUAL').count(), 64)
+        self.assertEqual(Procedimiento.objects.filter(modalidad='PRESENCIAL').count(), 51)
+        self.assertEqual(Procedimiento.objects.filter(portal_tramite=True).count(), 25)
+        self.assertEqual(Procedimiento.objects.filter(es_gratuito=True, monto_principal=0).count(), 17)
+        self.assertEqual(Procedimiento.objects.filter(tipo='PE').count(), 76)
+
+        admision.refresh_from_db()
+        requisito_dni.refresh_from_db()
+        self.assertEqual(admision.denominacion, 'Admisión de Titulados o Graduados')
+        self.assertEqual(admision.monto_principal, Decimal('453.00'))
+        self.assertEqual(admision.conceptos_pago, 'Derecho de tramitación: S/ 453.00')
+        self.assertEqual(requisito_dni.descripcion, 'Presentar Documento Nacional de Identidad (DNI) (*)')
+
+        servicio = Procedimiento.objects.get(codigo='SE51009AF8')
+        self.assertEqual(servicio.tipo, Procedimiento.TipoTramite.PE)
+        self.assertEqual(servicio.silencio_administrativo, Procedimiento.SilencioAdministrativo.NO_APLICA)
+        self.assertEqual(servicio.monto_principal, Decimal('0.00'))
+        rectificacion = Procedimiento.objects.get(codigo='PA510004B3')
+        self.assertEqual(rectificacion.silencio_administrativo, Procedimiento.SilencioAdministrativo.AUTOMATICA)
+
+        procedimiento_multisede = Procedimiento.objects.get(codigo='PA510056B1')
+        self.assertSetEqual(
+            set(procedimiento_multisede.sedes_presentacion.values_list('ubicacion', flat=True)),
+            {
+                'Ciudad Universitaria', 'Filial Andahuaylas', 'Filial Espinar',
+                'Filial Puerto Maldonado', 'Filial Santo Tomás', 'Filial Sicuani',
+                'Filial Yanaoca', 'Paraninfo Universitario',
+            },
+        )
+        self.assertEqual(Sede.objects.filter(es_filial=True).count(), 6)
+
+        csv_requisitos = Path(__file__).parent / 'data' / 'tupa_requisitos.csv'
+        with csv_requisitos.open(encoding='utf-8-sig', newline='') as archivo:
+            esperados = {
+                (fila['codigo'], int(fila['orden'])): fila['requisito']
+                for fila in DictReader(archivo, delimiter=';')
+            }
+        guardados = {
+            (codigo, orden): descripcion
+            for codigo, orden, descripcion in Requisito.objects.values_list(
+                'procedimiento__codigo', 'orden', 'descripcion',
+            )
+        }
+        self.assertDictEqual(guardados, esperados)
+
+    def test_dry_run_valida_y_muestra_conteos_sin_escribir(self):
+        salida = StringIO()
+        with self.assertNumQueries(0):
+            call_command('import_tupa', dry_run=True, stdout=salida)
+
+        self.assertIn('Sin cambios en la base de datos', salida.getvalue())
+        self.assertIn('115 procedimientos, 439 requisitos', salida.getvalue())
+        self.assertIn('64 virtuales, 51 presenciales y 17 gratuitos', salida.getvalue())
