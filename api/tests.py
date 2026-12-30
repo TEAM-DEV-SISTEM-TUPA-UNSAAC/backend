@@ -279,3 +279,275 @@ class EnvLoaderTest(SimpleTestCase):
             self.assertEqual(cfg['ENGINE'], 'django.db.backends.postgresql')
             self.assertEqual(cfg['NAME'], 'tupa_prod')
             self.assertEqual(cfg['HOST'], 'postgres')
+
+
+class ProcedimientoListAPITest(TestCase):
+    def setUp(self):
+        self.url = reverse('api:procedimiento-list')
+
+        self.cat_admision = Categoria.objects.create(
+            nombre='Admisión y traslados',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+            orden=1,
+        )
+        self.cat_grados = Categoria.objects.create(
+            nombre='Grados, títulos y tesis',
+            grupo_portal=Categoria.GrupoPortal.GRADOS,
+            orden=2,
+        )
+        self.cat_bienestar = Categoria.objects.create(
+            nombre='Bienestar, subsidios, renuncia y cese',
+            grupo_portal=Categoria.GrupoPortal.ADMINISTRATIVO,
+            orden=3,
+        )
+        self.cat_certificados = Categoria.objects.create(
+            nombre='Constancias y acceso a información',
+            grupo_portal=Categoria.GrupoPortal.CERTIFICADOS,
+            orden=4,
+        )
+
+        self.unidad_decanato = UnidadResponsable.objects.create(
+            nombre='Decanato de la Facultad',
+            sigla='DF',
+        )
+        self.unidad_rectorado = UnidadResponsable.objects.create(
+            nombre='Rectorado',
+            sigla='REC',
+        )
+        self.unidad_vra = UnidadResponsable.objects.create(
+            nombre='Vice Rectorado Académico',
+            sigla='VRA',
+        )
+
+        self.p1 = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=False,
+            portal_tramite=False,
+            modalidad=Procedimiento.ModalidadAtencion.PRESENCIAL,
+        )
+        Requisito.objects.create(procedimiento=self.p1, orden=1, descripcion='Solicitud FUT.')
+        Requisito.objects.create(procedimiento=self.p1, orden=2, descripcion='DNI vigente.')
+
+        self.p2 = Procedimiento.objects.create(
+            codigo='PA51004007',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_vra,
+            denominacion='Traslado Externo',
+            monto_principal=Decimal('450.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.MIXTO,
+        )
+        Requisito.objects.create(procedimiento=self.p2, orden=1, descripcion='Certificado 72 créditos.')
+
+        self.p3 = Procedimiento.objects.create(
+            codigo='PA510077C8',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_bienestar,
+            unidad_responsable=self.unidad_rectorado,
+            denominacion='Subsidio por Fallecimiento de Estudiante',
+            monto_principal=Decimal('0.00'),
+            es_gratuito=True,
+            plazo_dias_habiles=15,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NEGATIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+
+        self.p4 = Procedimiento.objects.create(
+            codigo='PA5100A9C5',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_certificados,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Constancia de Buena Conducta',
+            monto_principal=Decimal('15.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=1,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.AUTOMATICA,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+
+        self.p5 = Procedimiento.objects.create(
+            codigo='PE510019B0',
+            tipo=Procedimiento.TipoTramite.PE,
+            categoria=self.cat_grados,
+            unidad_responsable=self.unidad_rectorado,
+            denominacion='Autenticación de Diploma de Título Profesional',
+            monto_principal=Decimal('80.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=3,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NO_APLICA,
+            canal_virtual=False,
+            portal_tramite=False,
+            modalidad=Procedimiento.ModalidadAtencion.PRESENCIAL,
+        )
+
+        # Inactivo: nunca debe aparecer en el catálogo público
+        Procedimiento.objects.create(
+            codigo='PA5100INAC',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Procedimiento Derogado',
+            monto_principal=Decimal('10.00'),
+            plazo_dias_habiles=2,
+            activo=False,
+        )
+
+    def test_listado_paginado_y_estructura_de_respuesta(self):
+        response = self.client.get(self.url, {'page_size': 2})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+
+        self.assertEqual(data['count'], 5)
+        self.assertEqual(data['page'], 1)
+        self.assertEqual(data['page_size'], 2)
+        self.assertEqual(data['total_pages'], 3)
+        self.assertEqual(len(data['results']), 2)
+
+        primero = data['results'][0]
+        self.assertEqual(primero['codigo'], 'PA51000A49')
+        self.assertEqual(primero['monto_principal'], 453.0)
+        self.assertEqual(primero['n_requisitos'], 2)
+        self.assertEqual(primero['categoria']['slug'], 'admision-y-traslados')
+        self.assertEqual(primero['unidad_responsable']['nombre'], 'Decanato de la Facultad')
+
+    def test_busqueda_textual_sin_tildes_y_por_codigo(self):
+        # Búsqueda sin tildes encuentra "Admisión" en denominación y en categoría ("Admisión y traslados")
+        res_admision = self.client.get(self.url, {'q': 'admision'})
+        self.assertEqual(res_admision.status_code, 200)
+        self.assertEqual(
+            [r['codigo'] for r in res_admision.json()['results']],
+            ['PA51000A49', 'PA51004007'],
+        )
+
+        # Búsqueda específica por denominación
+        res_titulados = self.client.get(self.url, {'q': 'titulados'})
+        self.assertEqual([r['codigo'] for r in res_titulados.json()['results']], ['PA51000A49'])
+
+        # Búsqueda sin tildes encuentra "Título" y "Autenticación"
+        res_titulo = self.client.get(self.url, {'q': 'autenticacion titulo'})
+        self.assertEqual([r['codigo'] for r in res_titulo.json()['results']], ['PE510019B0'])
+
+        # Búsqueda por código en minúsculas
+        res_codigo = self.client.get(self.url, {'q': 'pa51004007'})
+        self.assertEqual([r['codigo'] for r in res_codigo.json()['results']], ['PA51004007'])
+
+    def test_filtros_individuales_y_multivalor(self):
+        # grupo_portal
+        res_grupo = self.client.get(self.url, {'grupo_portal': 'admision,grados'})
+        self.assertEqual(
+            [r['codigo'] for r in res_grupo.json()['results']],
+            ['PA51000A49', 'PA51004007', 'PE510019B0'],
+        )
+
+        # categoria por slug
+        res_cat = self.client.get(self.url, {'categoria': 'constancias-y-acceso-a-informacion'})
+        self.assertEqual([r['codigo'] for r in res_cat.json()['results']], ['PA5100A9C5'])
+
+        # tipo PE
+        res_tipo = self.client.get(self.url, {'tipo': 'PE'})
+        self.assertEqual([r['codigo'] for r in res_tipo.json()['results']], ['PE510019B0'])
+
+        # canal_virtual
+        res_virtual = self.client.get(self.url, {'canal_virtual': 'true'})
+        self.assertEqual(
+            [r['codigo'] for r in res_virtual.json()['results']],
+            ['PA51004007', 'PA510077C8', 'PA5100A9C5'],
+        )
+
+        # modalidad
+        res_mod = self.client.get(self.url, {'modalidad': 'MIXTO'})
+        self.assertEqual([r['codigo'] for r in res_mod.json()['results']], ['PA51004007'])
+
+        # plazo (inmediato + mayor5)
+        res_plazo = self.client.get(self.url, {'plazo': 'inmediato,mayor5'})
+        self.assertEqual(
+            [r['codigo'] for r in res_plazo.json()['results']],
+            ['PA510077C8', 'PA5100A9C5'],
+        )
+
+        # pago (gratuito y hasta_50)
+        res_pago = self.client.get(self.url, {'pago': 'gratuito,hasta_50'})
+        self.assertEqual(
+            [r['codigo'] for r in res_pago.json()['results']],
+            ['PA510077C8', 'PA5100A9C5'],
+        )
+
+        # pago mas_100
+        res_mas100 = self.client.get(self.url, {'pago': 'mas_100'})
+        self.assertEqual(
+            [r['codigo'] for r in res_mas100.json()['results']],
+            ['PA51000A49', 'PA51004007'],
+        )
+
+        # gratuito booleano
+        res_grat = self.client.get(self.url, {'gratuito': 'true'})
+        self.assertEqual([r['codigo'] for r in res_grat.json()['results']], ['PA510077C8'])
+
+        # silencio y alias ciudadano evaluacion
+        res_eval = self.client.get(self.url, {'evaluacion': 'inmediata'})
+        self.assertEqual([r['codigo'] for r in res_eval.json()['results']], ['PA5100A9C5'])
+
+        # unidad por ID
+        res_unidad = self.client.get(self.url, {'unidad': str(self.unidad_vra.id)})
+        self.assertEqual([r['codigo'] for r in res_unidad.json()['results']], ['PA51004007'])
+
+    def test_filtros_combinados_y_sin_resultados(self):
+        res = self.client.get(
+            self.url,
+            {
+                'q': 'traslado',
+                'canal_virtual': 'true',
+                'plazo': '2a5',
+                'pago': 'mas_100',
+                'tipo': 'PA',
+            },
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['count'], 1)
+        self.assertEqual(res.json()['results'][0]['codigo'], 'PA51004007')
+
+        res_vacio = self.client.get(self.url, {'q': 'termino_inexistente_xyz'})
+        self.assertEqual(res_vacio.status_code, 200)
+        self.assertEqual(res_vacio.json()['count'], 0)
+        self.assertEqual(res_vacio.json()['results'], [])
+        self.assertEqual(res_vacio.json()['total_pages'], 1)
+
+    def test_ordenamiento_valido_e_invalido(self):
+        res_desc = self.client.get(self.url, {'ordering': '-monto_principal'})
+        codigos = [r['codigo'] for r in res_desc.json()['results']]
+        self.assertEqual(
+            codigos,
+            ['PA51000A49', 'PA51004007', 'PE510019B0', 'PA5100A9C5', 'PA510077C8'],
+        )
+
+        # Campo no permitido cae con seguridad en el orden por defecto (codigo)
+        res_invalid = self.client.get(self.url, {'ordering': 'campo_no_valido'})
+        self.assertEqual(res_invalid.status_code, 200)
+        self.assertEqual(
+            [r['codigo'] for r in res_invalid.json()['results']],
+            ['PA51000A49', 'PA51004007', 'PA510077C8', 'PA5100A9C5', 'PE510019B0'],
+        )
+
+    def test_sin_consultas_n_mas_1(self):
+        # 1 COUNT para paginación + 1 SELECT con JOIN (select_related) y annotate
+        with self.assertNumQueries(2):
+            res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['count'], 5)
