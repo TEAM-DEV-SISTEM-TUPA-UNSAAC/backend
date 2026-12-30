@@ -409,6 +409,178 @@ class ProcedimientoListAPITest(TestCase):
             activo=False,
         )
 
+    def test_detalle_devuelve_requisitos_ordenados_y_todas_las_sedes(self):
+        procedimiento = Procedimiento.objects.create(
+            codigo='PA510042A6',
+            categoria=Categoria.objects.create(nombre='Matrícula, cursos y reserva'),
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Subsanación de Asignaturas (para estudiantes por egresar) .',
+            conceptos_pago='Derecho de tramitación: S/ 9.00',
+            monto_principal=Decimal('9.00'),
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NEGATIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+            pagina_pdf=33,
+        )
+        requisitos = {
+            1: 'Solicitud dirigida al Rector.',
+            2: 'Tener condición de egresante con 02 asignaturas desaprobadas a subsanar.',
+            3: 'Ficha de seguimiento académico.',
+            4: 'Pago por derechos de subsanación.',
+        }
+        for orden in (3, 1, 4, 2):
+            Requisito.objects.create(
+                procedimiento=procedimiento,
+                orden=orden,
+                descripcion=requisitos[orden],
+            )
+
+        sede_central = Sede.objects.create(
+            unidad_presentacion='Unidad de Trámite Documentario',
+            ubicacion='Ciudad Universitaria',
+        )
+        filiales = ('Sicuani', 'Puerto Maldonado', 'Santo Tomás', 'Espinar', 'Yanaoca', 'Andahuaylas')
+        procedimiento.sedes_presentacion.add(sede_central, *[
+            Sede.objects.create(
+                unidad_presentacion=f'Secretaría de la Sede {filial}',
+                ubicacion=f'Filial {filial}',
+                es_filial=True,
+            )
+            for filial in filiales
+        ])
+
+        url = reverse('api:procedimiento-detail', kwargs={'codigo': procedimiento.codigo})
+        with self.assertNumQueries(3):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        detalle = response.json()
+        self.assertEqual(detalle['codigo'], 'PA510042A6')
+        self.assertEqual(detalle['denominacion'], procedimiento.denominacion)
+        self.assertEqual(detalle['unidad_responsable']['id'], self.unidad_decanato.pk)
+        self.assertEqual(detalle['conceptos_pago'], 'Derecho de tramitación: S/ 9.00')
+        self.assertEqual(detalle['monto_principal'], 9.0)
+        self.assertFalse(detalle['es_gratuito'])
+        self.assertEqual(detalle['plazo_dias_habiles'], 5)
+        self.assertEqual(detalle['silencio_administrativo'], 'NEGATIVO')
+        self.assertTrue(detalle['canal_virtual'])
+        self.assertTrue(detalle['portal_tramite'])
+        self.assertEqual(detalle['pagina_pdf'], 33)
+        self.assertEqual(detalle['n_requisitos'], 4)
+        self.assertEqual(
+            [(requisito['orden'], requisito['descripcion']) for requisito in detalle['requisitos']],
+            list(requisitos.items()),
+        )
+        sedes = detalle['sedes_presentacion']
+        self.assertEqual(len(sedes), 7)
+        self.assertEqual(
+            {sede['ubicacion'] for sede in sedes if sede['es_filial']},
+            {f'Filial {filial}' for filial in filiales},
+        )
+        self.assertIn('Ciudad Universitaria', [sede['ubicacion'] for sede in sedes])
+
+    def test_detalle_retorna_404_json_para_codigos_inexistentes_o_inactivos(self):
+        for codigo in ('PAINEXISTENTE', 'PA5100INAC'):
+            with self.subTest(codigo=codigo):
+                url = reverse('api:procedimiento-detail', kwargs={'codigo': codigo})
+                response = self.client.get(url, HTTP_ACCEPT='application/json')
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(set(response.json()), {'detail'})
+
+    def test_kpis_agregan_datos_activos_y_devuelven_destacados(self):
+        Requisito.objects.create(
+            procedimiento=Procedimiento.objects.get(codigo='PA5100INAC'),
+            orden=1,
+            descripcion='Requisito de un trámite derogado.',
+        )
+        self.cat_bienestar.grupo_portal = Categoria.GrupoPortal.ADMISION
+        self.cat_bienestar.save(update_fields=['grupo_portal'])
+
+        response = self.client.get(reverse('api:catalogo-kpis'))
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        esperados = {
+            'total_procedimientos': 5,
+            'total_requisitos': 3,
+            'canal_virtual_count': 3,
+            'presencial_count': 2,
+            'gratuitos_count': 1,
+            'aprobacion_automatica_count': 1,
+            'servicios_exclusivos_count': 1,
+            'plazo_promedio_dias': 5.8,
+        }
+        self.assertEqual({campo: datos[campo] for campo in esperados}, esperados)
+        grupo = datos['categorias_principales'][0]
+        self.assertEqual(grupo['slug'], 'admision')
+        self.assertEqual(grupo['count'], 3)
+        self.assertEqual(
+            {categoria['slug']: categoria['count'] for categoria in grupo['categorias']},
+            {self.cat_admision.slug: 2, self.cat_bienestar.slug: 1},
+        )
+        self.assertEqual(
+            [procedimiento['codigo'] for procedimiento in datos['procedimientos_frecuentes']],
+            ['PA51000A49', 'PA51004007', 'PA5100A9C5'],
+        )
+
+    def test_filtros_listan_opciones_activas_y_conteos_del_catalogo(self):
+        categoria_inactiva = Categoria.objects.create(
+            nombre='Posgrado retirado',
+            grupo_portal=Categoria.GrupoPortal.POSGRADO,
+        )
+        unidad_inactiva = UnidadResponsable.objects.create(nombre='Unidad fuera de servicio')
+        Procedimiento.objects.filter(codigo='PA5100INAC').update(
+            categoria=categoria_inactiva,
+            unidad_responsable=unidad_inactiva,
+        )
+
+        response = self.client.get(reverse('api:catalogo-filtros'))
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        self.assertEqual(
+            {categoria['slug']: categoria['count'] for categoria in datos['categorias']},
+            {
+                self.cat_admision.slug: 2,
+                self.cat_grados.slug: 1,
+                self.cat_bienestar.slug: 1,
+                self.cat_certificados.slug: 1,
+            },
+        )
+        self.assertEqual(
+            {grupo['slug']: grupo['count'] for grupo in datos['grupos_portal']},
+            {'admision': 2, 'grados': 1, 'administrativo': 1, 'certificados': 1},
+        )
+        self.assertCountEqual(
+            [unidad['id'] for unidad in datos['unidades_responsables']],
+            [self.unidad_decanato.pk, self.unidad_rectorado.pk, self.unidad_vra.pk],
+        )
+
+    def test_kpis_y_filtros_responden_con_ceros_y_listas_vacias(self):
+        Procedimiento.objects.update(activo=False)
+
+        kpis = self.client.get(reverse('api:catalogo-kpis'))
+        self.assertEqual(kpis.status_code, 200)
+        self.assertEqual(kpis.json(), {
+            'total_procedimientos': 0,
+            'total_requisitos': 0,
+            'canal_virtual_count': 0,
+            'presencial_count': 0,
+            'gratuitos_count': 0,
+            'aprobacion_automatica_count': 0,
+            'servicios_exclusivos_count': 0,
+            'plazo_promedio_dias': 0.0,
+            'categorias_principales': [],
+            'procedimientos_frecuentes': [],
+        })
+
+        filtros = self.client.get(reverse('api:catalogo-filtros'))
+        self.assertEqual(filtros.status_code, 200)
+        self.assertEqual(filtros.json(), {
+            'categorias': [],
+            'grupos_portal': [],
+            'unidades_responsables': [],
+        })
+
     def test_listado_paginado_y_estructura_de_respuesta(self):
         response = self.client.get(self.url, {'page_size': 2})
         self.assertEqual(response.status_code, 200)
