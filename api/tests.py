@@ -1,12 +1,19 @@
 from decimal import Decimal
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import ProtectedError
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+
+from config.env import get_bool_env, get_database_config, get_list_env, load_dotenv, parse_database_url
 
 from .admin import ProcedimientoAdmin, RequisitoInline
 from .models import Categoria, Procedimiento, Requisito, Sede, UnidadResponsable
@@ -168,3 +175,107 @@ class CatalogoAdminTest(TestCase):
         for url in urls:
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, f'Falló vista Admin: {url}')
+
+
+class BaseConfigAndHealthTest(TestCase):
+    def test_apps_middleware_e_internacionalizacion(self):
+        self.assertIn('corsheaders', settings.INSTALLED_APPS)
+        self.assertIn('rest_framework', settings.INSTALLED_APPS)
+        self.assertIn('api.apps.ApiConfig', settings.INSTALLED_APPS)
+
+        cors_idx = settings.MIDDLEWARE.index('corsheaders.middleware.CorsMiddleware')
+        common_idx = settings.MIDDLEWARE.index('django.middleware.common.CommonMiddleware')
+        self.assertLess(cors_idx, common_idx)
+
+        self.assertEqual(settings.LANGUAGE_CODE, 'es-pe')
+        self.assertEqual(settings.TIME_ZONE, 'America/Lima')
+        self.assertIn('http://localhost:3000', settings.CORS_ALLOWED_ORIGINS)
+
+    def test_health_endpoint_retorna_ok_json(self):
+        url = reverse('api:health-check')
+        self.assertEqual(url, '/api/v1/health/')
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {'status': 'ok', 'service': 'tupa-backend'},
+        )
+
+    def test_cors_headers_para_origen_permitido_y_rechazado(self):
+        url = reverse('api:health-check')
+
+        allowed_get = self.client.get(url, HTTP_ORIGIN='http://localhost:3000')
+        self.assertEqual(allowed_get.status_code, 200)
+        self.assertEqual(
+            allowed_get.headers.get('Access-Control-Allow-Origin'),
+            'http://localhost:3000',
+        )
+
+        preflight = self.client.options(
+            url,
+            HTTP_ORIGIN='http://localhost:3000',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='GET',
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(
+            preflight.headers.get('Access-Control-Allow-Origin'),
+            'http://localhost:3000',
+        )
+
+        blocked_get = self.client.get(url, HTTP_ORIGIN='https://malicious.example.com')
+        self.assertEqual(blocked_get.status_code, 200)
+        self.assertIsNone(blocked_get.headers.get('Access-Control-Allow-Origin'))
+
+
+class EnvLoaderTest(SimpleTestCase):
+    def test_load_dotenv_y_helpers(self):
+        with TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / '.env'
+            env_file.write_text(
+                '# comentario\n'
+                'TUPA_TEST_BOOL="true"\n'
+                "TUPA_TEST_LIST='http://localhost:3000, https://tupa.unsaac.edu.pe'\n",
+                encoding='utf-8',
+            )
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('TUPA_TEST_BOOL', None)
+                os.environ.pop('TUPA_TEST_LIST', None)
+                load_dotenv(env_file)
+                self.assertTrue(get_bool_env('TUPA_TEST_BOOL', default=False))
+                self.assertEqual(
+                    get_list_env('TUPA_TEST_LIST'),
+                    ['http://localhost:3000', 'https://tupa.unsaac.edu.pe'],
+                )
+
+    def test_parse_database_url_postgres_y_sqlite(self):
+        pg = parse_database_url(
+            'postgresql://tupa_user:s3cr3t@db.local:5433/tupa_db',
+            Path('/tmp'),
+        )
+        self.assertEqual(pg['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(pg['NAME'], 'tupa_db')
+        self.assertEqual(pg['USER'], 'tupa_user')
+        self.assertEqual(pg['PASSWORD'], 's3cr3t')
+        self.assertEqual(pg['HOST'], 'db.local')
+        self.assertEqual(pg['PORT'], '5433')
+
+        sq = parse_database_url('sqlite:///custom.sqlite3', Path('/tmp/project'))
+        self.assertEqual(sq['ENGINE'], 'django.db.backends.sqlite3')
+        self.assertEqual(sq['NAME'], Path('/tmp/project/custom.sqlite3'))
+
+    def test_get_database_config_con_variables_individuales_postgres(self):
+        env = {
+            'DATABASE_URL': '',
+            'DB_ENGINE': 'postgresql',
+            'DB_NAME': 'tupa_prod',
+            'DB_USER': 'tupa',
+            'DB_PASSWORD': 'pwd',
+            'DB_HOST': 'postgres',
+            'DB_PORT': '5432',
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            cfg = get_database_config(Path('/tmp'))
+            self.assertEqual(cfg['ENGINE'], 'django.db.backends.postgresql')
+            self.assertEqual(cfg['NAME'], 'tupa_prod')
+            self.assertEqual(cfg['HOST'], 'postgres')
