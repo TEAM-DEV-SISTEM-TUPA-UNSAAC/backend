@@ -1,4 +1,4 @@
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .models import PerfilUsuario
 
@@ -25,6 +25,15 @@ def es_personal_administrativo(user) -> bool:
         return True
     perfil = obtener_perfil(user)
     return perfil is not None and perfil.rol in ROLES_ADMINISTRATIVOS
+
+
+def es_admin_tupa(user) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    perfil = obtener_perfil(user)
+    return perfil is not None and perfil.rol == PerfilUsuario.RolUsuario.ADMIN
 
 
 class IsCiudadano(BasePermission):
@@ -61,12 +70,24 @@ class IsAdminTupa(BasePermission):
     message = 'Se requiere rol de administrador TUPA para esta operación.'
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
+        return es_admin_tupa(request.user)
+
+
+class IsAdminTupaOrPersonalReadOnly(BasePermission):
+    """Lectura para personal administrativo; escrituras exclusivas para ADMIN o superusuario."""
+
+    message = IsAdminTupa.message
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            if es_personal_administrativo(request.user):
+                return True
+            self.message = IsPersonalAdministrativo.message
             return False
-        if request.user.is_superuser:
+        if es_admin_tupa(request.user):
             return True
-        perfil = obtener_perfil(request.user)
-        return perfil is not None and perfil.rol == PerfilUsuario.RolUsuario.ADMIN
+        self.message = IsAdminTupa.message
+        return False
 
 
 class IsOwnerExpediente(BasePermission):
