@@ -39,12 +39,20 @@ from .models import (
     DocumentoAdjunto,
     Expediente,
     Feriado,
+    PerfilUsuario,
     Procedimiento,
     Requisito,
     SecuenciaExpediente,
     Sede,
     TrazabilidadExpediente,
     UnidadResponsable,
+)
+from .permissions import (
+    IsAdminTupa,
+    IsCiudadano,
+    IsEvaluadorOAdmin,
+    IsOwnerExpediente,
+    IsPersonalAdministrativo,
 )
 
 
@@ -1108,3 +1116,191 @@ class ExpedienteAdminTest(TestCase):
         for url in urls:
             res = self.client.get(url)
             self.assertEqual(res.status_code, 200, f'Falló vista Admin: {url}')
+
+
+class AuthDualJWTAndRBACTest(TestCase):
+    def setUp(self):
+        self.url_registro = reverse('api:auth-ciudadano-registro')
+        self.url_login_ciudadano = reverse('api:auth-ciudadano-login')
+        self.url_login_personal = reverse('api:auth-personal-login')
+        self.url_refresh = reverse('api:auth-refresh')
+        self.url_me = reverse('api:auth-me')
+        self.url_logout = reverse('api:auth-logout')
+
+        self.unidad_decanato = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.categoria = Categoria.objects.create(nombre='Admisión y traslados')
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            categoria=self.categoria,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            plazo_dias_habiles=5,
+            canal_virtual=True,
+        )
+
+    def test_registro_y_login_ciudadano_con_jwt_y_me(self):
+        payload = {
+            'tipo_documento': 'D.N.I.',
+            'numero_documento': '70123456',
+            'nombres': 'Lucía',
+            'apellidos': 'Torres Huamán',
+            'email': 'lucia.torres@gmail.com',
+            'telefono': '984111222',
+            'password': 'MiPasswordSegura2026!',
+        }
+        res_reg = self.client.post(self.url_registro, payload, content_type='application/json')
+        self.assertEqual(res_reg.status_code, 201)
+        data = res_reg.json()
+        self.assertIn('access', data)
+        self.assertIn('refresh', data)
+        self.assertEqual(data['user']['rol'], 'CIUDADANO')
+        self.assertEqual(data['user']['numero_documento'], '70123456')
+        self.assertFalse(data['user']['es_personal'])
+
+        # DNI duplicado rechazado
+        res_dup = self.client.post(self.url_registro, payload, content_type='application/json')
+        self.assertEqual(res_dup.status_code, 400)
+
+        # Login ciudadano con DNI válido
+        res_login = self.client.post(
+            self.url_login_ciudadano,
+            {
+                'tipo_documento': 'DNI',
+                'numero_documento': '70123456',
+                'password': 'MiPasswordSegura2026!',
+            },
+            content_type='application/json',
+        )
+        self.assertEqual(res_login.status_code, 200)
+        access = res_login.json()['access']
+        refresh = res_login.json()['refresh']
+
+        # GET /auth/me sin token -> 401
+        self.assertEqual(self.client.get(self.url_me).status_code, 401)
+
+        # GET /auth/me con Bearer token -> 200
+        res_me = self.client.get(self.url_me, HTTP_AUTHORIZATION=f'Bearer {access}')
+        self.assertEqual(res_me.status_code, 200)
+        self.assertEqual(res_me.json()['nombre_completo'], 'Lucía Torres Huamán')
+
+        # Refresh token -> 200 con nuevo access
+        res_ref = self.client.post(
+            self.url_refresh,
+            {'refresh': refresh},
+            content_type='application/json',
+        )
+        self.assertEqual(res_ref.status_code, 200)
+        self.assertIn('access', res_ref.json())
+
+        # Logout autenticado -> 200
+        res_out = self.client.post(self.url_logout, HTTP_AUTHORIZATION=f'Bearer {access}')
+        self.assertEqual(res_out.status_code, 200)
+
+    def test_seed_demo_users_idempotente_y_login_personal_vs_ciudadano(self):
+        salida = StringIO()
+        call_command('seed_demo_users', stdout=salida)
+        call_command('seed_demo_users', stdout=salida)
+
+        self.assertEqual(PerfilUsuario.objects.count(), 4)
+        evaluador = PerfilUsuario.objects.get(rol=PerfilUsuario.RolUsuario.EVALUADOR)
+        self.assertEqual(evaluador.unidad_responsable, self.unidad_decanato)
+
+        # Login ciudadano demo
+        res_ciud = self.client.post(
+            self.url_login_ciudadano,
+            {'numero_documento': '72938471', 'password': 'Ciudadano2026!'},
+            content_type='application/json',
+        )
+        self.assertEqual(res_ciud.status_code, 200)
+        self.assertEqual(res_ciud.json()['user']['rol'], 'CIUDADANO')
+
+        # Login operador demo por correo institucional
+        res_op = self.client.post(
+            self.url_login_personal,
+            {'email': 'c.delgado@unsaac.edu.pe', 'password': 'Operador2026!'},
+            content_type='application/json',
+        )
+        self.assertEqual(res_op.status_code, 200)
+        self.assertEqual(res_op.json()['user']['rol'], 'OPERADOR')
+        self.assertTrue(res_op.json()['user']['es_personal'])
+
+        # Correo no institucional rechazado en login personal
+        res_no_inst = self.client.post(
+            self.url_login_personal,
+            {'email': 'm.quispe.m@gmail.com', 'password': 'Ciudadano2026!'},
+            content_type='application/json',
+        )
+        self.assertEqual(res_no_inst.status_code, 400)
+
+        # Un estudiante/ciudadano con correo @unsaac.edu.pe recibe 403 en portal de personal
+        User = get_user_model()
+        est_user = User.objects.create_user(
+            username='est_unsaac',
+            email='231449@unsaac.edu.pe',
+            password='Estudiante2026!',
+        )
+        PerfilUsuario.objects.create(
+            user=est_user,
+            rol=PerfilUsuario.RolUsuario.CIUDADANO,
+            numero_documento='74556677',
+        )
+        res_forb = self.client.post(
+            self.url_login_personal,
+            {'email': '231449@unsaac.edu.pe', 'password': 'Estudiante2026!'},
+            content_type='application/json',
+        )
+        self.assertEqual(res_forb.status_code, 403)
+
+    def test_permisos_rbac_y_propietario_de_expediente(self):
+        call_command('seed_demo_users', stdout=StringIO())
+        User = get_user_model()
+        ciudadano_a = User.objects.get(username='72938471')
+        operador = User.objects.get(username='operador_tupa')
+        evaluador = User.objects.get(username='evaluador_tupa')
+        admin_user = User.objects.get(username='admin_tupa')
+
+        ciudadano_b = User.objects.create_user(username='79998888', password='Password2026!')
+        PerfilUsuario.objects.create(
+            user=ciudadano_b,
+            rol=PerfilUsuario.RolUsuario.CIUDADANO,
+            numero_documento='79998888',
+        )
+
+        exp = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=ciudadano_a,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+        )
+
+        req_a = mock.Mock(user=ciudadano_a)
+        req_b = mock.Mock(user=ciudadano_b)
+        req_op = mock.Mock(user=operador)
+        req_ev = mock.Mock(user=evaluador)
+        req_adm = mock.Mock(user=admin_user)
+
+        self.assertTrue(IsCiudadano().has_permission(req_a, None))
+        self.assertFalse(IsCiudadano().has_permission(req_op, None))
+
+        self.assertFalse(IsPersonalAdministrativo().has_permission(req_a, None))
+        self.assertTrue(IsPersonalAdministrativo().has_permission(req_op, None))
+        self.assertTrue(IsPersonalAdministrativo().has_permission(req_ev, None))
+        self.assertTrue(IsPersonalAdministrativo().has_permission(req_adm, None))
+
+        self.assertFalse(IsEvaluadorOAdmin().has_permission(req_op, None))
+        self.assertTrue(IsEvaluadorOAdmin().has_permission(req_ev, None))
+        self.assertTrue(IsEvaluadorOAdmin().has_permission(req_adm, None))
+
+        self.assertFalse(IsAdminTupa().has_permission(req_ev, None))
+        self.assertTrue(IsAdminTupa().has_permission(req_adm, None))
+
+        owner_perm = IsOwnerExpediente()
+        self.assertTrue(owner_perm.has_object_permission(req_a, None, exp))
+        self.assertFalse(owner_perm.has_object_permission(req_b, None, exp))
+        self.assertTrue(owner_perm.has_object_permission(req_op, None, exp))
+
+        # Admin changelist de PerfilUsuario responde 200
+        self.client.force_login(admin_user)
+        res_admin = self.client.get(reverse('admin:api_perfilusuario_changelist'))
+        self.assertEqual(res_admin.status_code, 200)
