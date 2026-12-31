@@ -1,4 +1,5 @@
 from csv import DictReader
+from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 from io import StringIO
 import os
@@ -10,16 +11,41 @@ from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.db.models import ProtectedError
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from config.env import get_bool_env, get_database_config, get_list_env, load_dotenv, parse_database_url
 
-from .admin import ProcedimientoAdmin, RequisitoInline
-from .models import Categoria, Procedimiento, Requisito, Sede, UnidadResponsable
+from .admin import (
+    DocumentoAdjuntoInline,
+    ExpedienteAdmin,
+    ProcedimientoAdmin,
+    RequisitoInline,
+    TrazabilidadExpedienteInline,
+)
+from .business_days import (
+    calcular_plazo_subsanacion,
+    contar_dias_habiles_transcurridos,
+    es_dia_habil,
+    sumar_dias_habiles,
+)
+from .models import (
+    Categoria,
+    DocumentoAdjunto,
+    Expediente,
+    Feriado,
+    Procedimiento,
+    Requisito,
+    SecuenciaExpediente,
+    Sede,
+    TrazabilidadExpediente,
+    UnidadResponsable,
+)
 
 
 class CatalogoModelsTest(TestCase):
@@ -825,3 +851,260 @@ class ImportTupaTest(TestCase):
         self.assertIn('Sin cambios en la base de datos', salida.getvalue())
         self.assertIn('115 procedimientos, 439 requisitos', salida.getvalue())
         self.assertIn('64 virtuales, 51 presenciales y 17 gratuitos', salida.getvalue())
+
+
+class BusinessDaysTest(TestCase):
+    def setUp(self):
+        # Feriado local Cusco (Inti Raymi: miércoles 24 de junio de 2026)
+        Feriado.objects.create(
+            fecha=date(2026, 6, 24),
+            descripcion='Día del Cusco / Inti Raymi',
+            es_local_cusco=True,
+        )
+        # Fiestas Patrias (martes 28 y miércoles 29 de julio de 2026)
+        Feriado.objects.create(
+            fecha=date(2026, 7, 28),
+            descripcion='Fiestas Patrias',
+            es_local_cusco=False,
+        )
+        Feriado.objects.create(
+            fecha=date(2026, 7, 29),
+            descripcion='Fiestas Patrias',
+            es_local_cusco=False,
+        )
+
+    def test_es_dia_habil_excluye_fines_de_semana_y_feriados(self):
+        self.assertTrue(es_dia_habil(date(2026, 6, 23)))   # Martes hábil
+        self.assertFalse(es_dia_habil(date(2026, 6, 24)))  # Feriado Cusco
+        self.assertFalse(es_dia_habil(date(2026, 6, 27)))  # Sábado
+        self.assertFalse(es_dia_habil(date(2026, 6, 28)))  # Domingo
+
+    def test_sumar_dias_habiles_salta_finde_y_feriados(self):
+        # Martes 23 Jun + 5 días hábiles:
+        # Mié 24 (feriado), Jue 25 (1), Vie 26 (2), Sáb 27/Dom 28, Lun 29 (3), Mar 30 (4), Mié 1 Jul (5)
+        self.assertEqual(sumar_dias_habiles(date(2026, 6, 23), 5), date(2026, 7, 1))
+
+        # Lunes 27 Jul + 2 días hábiles (salta Mar 28 y Mié 29) -> Jue 30 (1), Vie 31 (2)
+        self.assertEqual(sumar_dias_habiles(date(2026, 7, 27), 2), date(2026, 7, 31))
+
+    def test_contar_dias_habiles_transcurridos(self):
+        # De Lun 27 Jul a Vie 31 Jul hay 2 días hábiles (Jue 30 y Vie 31)
+        self.assertEqual(
+            contar_dias_habiles_transcurridos(date(2026, 7, 27), date(2026, 7, 31)),
+            2,
+        )
+        # Fecha anterior o igual devuelve 0
+        self.assertEqual(
+            contar_dias_habiles_transcurridos(date(2026, 7, 27), date(2026, 7, 27)),
+            0,
+        )
+
+    def test_calcular_plazo_subsanacion_48h_habiles(self):
+        # Viernes 19 Jun 2026 10:30 America/Lima (15:30 UTC) + 48h hábiles (2 días hábiles)
+        # Salta Sáb 20 y Dom 21 -> Lun 22 (1), Mar 23 (2) a las 10:30 hora local
+        inicio = datetime(2026, 6, 19, 15, 30, tzinfo=dt_timezone.utc)
+        limite = calcular_plazo_subsanacion(inicio, horas_habiles=48)
+        limite_local = timezone.localtime(limite)
+        self.assertEqual(limite_local.date(), date(2026, 6, 23))
+        self.assertEqual((limite_local.hour, limite_local.minute), (10, 30))
+
+
+class ExpedienteModelsTest(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.ciudadano = User.objects.create_user(
+            username='72938471',
+            email='m.quispe.m@gmail.com',
+            password='password123!',
+        )
+        self.categoria = Categoria.objects.create(
+            nombre='Admisión y traslados',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+        )
+        self.unidad = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.sede = Sede.objects.create(
+            unidad_presentacion='Unidad de Trámite Documentario',
+            ubicacion='Ciudad Universitaria',
+        )
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+        self.requisito = Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Rector (FUT).',
+        )
+
+    def test_expediente_genera_codigo_secuencial_clave_y_fecha_limite(self):
+        Feriado.objects.create(
+            fecha=date(2026, 6, 24),
+            descripcion='Día del Cusco',
+            es_local_cusco=True,
+        )
+        fecha_ingreso = datetime(2026, 6, 23, 15, 0, tzinfo=dt_timezone.utc)
+
+        exp1 = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            sede_recepcion=self.sede,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+            correo_administrado='m.quispe.m@gmail.com',
+            monto_pagado=Decimal('453.00'),
+            fecha_ingreso=fecha_ingreso,
+            declaracion_jurada_aceptada=True,
+        )
+        exp2 = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+            fecha_ingreso=fecha_ingreso,
+        )
+
+        self.assertEqual(exp1.numero_expediente, 'EXP-2026-000001')
+        self.assertEqual(exp2.numero_expediente, 'EXP-2026-000002')
+        self.assertEqual(SecuenciaExpediente.objects.get(anio=2026).ultimo_correlativo, 2)
+        self.assertRegex(exp1.clave_seguridad, r'^UNS-[A-Z2-9]{4}-SEC$')
+        self.assertNotEqual(exp1.clave_seguridad, exp2.clave_seguridad)
+        self.assertEqual(exp1.unidad_actual, self.unidad)
+        self.assertEqual(exp1.fecha_limite_legal, date(2026, 7, 1))
+        self.assertEqual(exp1.etapa_actual, 1)
+
+    def test_documento_adjunto_subida_folios_validacion_y_cascada(self):
+        with TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                exp = Expediente.objects.create(
+                    procedimiento=self.procedimiento,
+                    solicitante=self.ciudadano,
+                    dni_administrado='72938471',
+                    nombre_administrado='Marco Antonio Quispe Mendoza',
+                    fecha_ingreso=datetime(2026, 6, 23, 15, 0, tzinfo=dt_timezone.utc),
+                )
+                pdf_file = SimpleUploadedFile(
+                    'fut_firmado.pdf',
+                    b'%PDF-1.4 contenido prueba',
+                    content_type='application/pdf',
+                )
+                doc = DocumentoAdjunto.objects.create(
+                    expediente=exp,
+                    requisito=self.requisito,
+                    archivo=pdf_file,
+                    folio_inicio=1,
+                    folio_fin=3,
+                )
+
+                self.assertIn(f'expedientes/2026/{exp.numero_expediente}/', doc.archivo.name)
+                self.assertEqual(doc.nombre_original, 'fut_firmado.pdf')
+                self.assertEqual(doc.tamano_bytes, len(b'%PDF-1.4 contenido prueba'))
+                self.assertEqual(doc.rango_folios, 'Folios 001 al 003')
+
+                doc_folio_unico = DocumentoAdjunto(
+                    expediente=exp,
+                    archivo=pdf_file,
+                    folio_inicio=4,
+                    folio_fin=4,
+                )
+                self.assertEqual(doc_folio_unico.rango_folios, 'Folio 004')
+
+                doc_invalido = DocumentoAdjunto(
+                    expediente=exp,
+                    archivo=pdf_file,
+                    folio_inicio=5,
+                    folio_fin=2,
+                )
+                with self.assertRaises(ValidationError):
+                    doc_invalido.full_clean()
+
+                # Borrado en cascada al eliminar expediente
+                exp.delete()
+                self.assertEqual(DocumentoAdjunto.objects.count(), 0)
+
+    def test_trazabilidad_orden_y_validacion_etapa(self):
+        exp = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+        )
+        t1 = TrazabilidadExpediente.objects.create(
+            expediente=exp,
+            etapa=1,
+            estado_resultante=Expediente.EstadoExpediente.REGISTRADO,
+            titulo='Registro y Recepción Digital',
+            usuario=self.ciudadano,
+        )
+        t2 = TrazabilidadExpediente.objects.create(
+            expediente=exp,
+            etapa=2,
+            estado_resultante=Expediente.EstadoExpediente.EN_CALIFICACION,
+            titulo='Revisión Documental y Foliación',
+        )
+        self.assertEqual(list(exp.trazabilidad.all()), [t1, t2])
+
+        traza_invalida = TrazabilidadExpediente(
+            expediente=exp,
+            etapa=6,
+            estado_resultante=Expediente.EstadoExpediente.APROBADO,
+            titulo='Etapa fuera de rango',
+        )
+        with self.assertRaises(ValidationError):
+            traza_invalida.full_clean()
+
+        exp.delete()
+        self.assertEqual(TrazabilidadExpediente.objects.count(), 0)
+
+
+class ExpedienteAdminTest(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.superuser = User.objects.create_superuser(
+            username='admin_exp',
+            email='admin@unsaac.edu.pe',
+            password='password123!',
+        )
+        self.client.force_login(self.superuser)
+        self.categoria = Categoria.objects.create(nombre='Admisión y traslados')
+        self.unidad = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            plazo_dias_habiles=5,
+        )
+        self.expediente = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+        )
+        Feriado.objects.create(fecha=date(2026, 6, 24), descripcion='Día del Cusco', es_local_cusco=True)
+
+    def test_modelos_expediente_registrados_y_vistas_admin_200(self):
+        for model in (Feriado, Expediente, DocumentoAdjunto, TrazabilidadExpediente):
+            self.assertIn(model, admin.site._registry)
+
+        self.assertIsInstance(admin.site._registry[Expediente], ExpedienteAdmin)
+        self.assertIn(DocumentoAdjuntoInline, ExpedienteAdmin.inlines)
+        self.assertIn(TrazabilidadExpedienteInline, ExpedienteAdmin.inlines)
+
+        urls = [
+            reverse('admin:api_feriado_changelist'),
+            reverse('admin:api_expediente_changelist'),
+            reverse('admin:api_expediente_change', args=[self.expediente.pk]),
+            reverse('admin:api_documentoadjunto_changelist'),
+            reverse('admin:api_trazabilidadexpediente_changelist'),
+        ]
+        for url in urls:
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200, f'Falló vista Admin: {url}')

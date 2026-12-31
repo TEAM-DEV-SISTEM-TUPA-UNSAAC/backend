@@ -1,11 +1,22 @@
 from django.contrib import admin
 from django.db.models import Count
 
-from .models import Categoria, Procedimiento, Requisito, Sede, UnidadResponsable
+from .business_days import calcular_plazo_subsanacion
+from .models import (
+    Categoria,
+    DocumentoAdjunto,
+    Expediente,
+    Feriado,
+    Procedimiento,
+    Requisito,
+    Sede,
+    TrazabilidadExpediente,
+    UnidadResponsable,
+)
 
 admin.site.site_header = 'Portal TUPA UNSAAC — Administración'
 admin.site.site_title = 'Admin TUPA UNSAAC'
-admin.site.index_title = 'Gestión del Catálogo Normativo TUPA'
+admin.site.index_title = 'Gestión del Catálogo Normativo y Expedientes TUPA'
 
 
 @admin.register(Categoria)
@@ -195,3 +206,207 @@ class RequisitoAdmin(admin.ModelAdmin):
     @admin.display(description='Descripción')
     def descripcion_corta(self, obj):
         return obj.descripcion[:80] + ('...' if len(obj.descripcion) > 80 else '')
+
+
+@admin.register(Feriado)
+class FeriadoAdmin(admin.ModelAdmin):
+    list_display = ('fecha', 'descripcion', 'es_local_cusco')
+    list_filter = ('es_local_cusco',)
+    search_fields = ('descripcion',)
+    date_hierarchy = 'fecha'
+    ordering = ('fecha',)
+    readonly_fields = ('creado_en', 'actualizado_en')
+
+
+class DocumentoAdjuntoInline(admin.TabularInline):
+    model = DocumentoAdjunto
+    extra = 0
+    fields = (
+        'tipo_adjunto',
+        'requisito',
+        'archivo',
+        'nombre_original',
+        'folio_inicio',
+        'folio_fin',
+        'estado_calificacion',
+        'observacion_evaluador',
+        'version',
+    )
+    readonly_fields = ('version',)
+    autocomplete_fields = ('requisito',)
+
+
+class TrazabilidadExpedienteInline(admin.TabularInline):
+    model = TrazabilidadExpediente
+    extra = 0
+    fields = ('etapa', 'estado_resultante', 'titulo', 'descripcion', 'usuario', 'creado_en')
+    readonly_fields = ('creado_en',)
+    ordering = ('creado_en', 'id')
+
+
+@admin.register(Expediente)
+class ExpedienteAdmin(admin.ModelAdmin):
+    list_display = (
+        'numero_expediente',
+        'clave_seguridad',
+        'procedimiento',
+        'dni_administrado',
+        'nombre_administrado',
+        'canal_ingreso',
+        'estado',
+        'fecha_ingreso',
+        'fecha_limite_legal',
+        'total_folios',
+        'unidad_actual',
+    )
+    list_filter = (
+        'estado',
+        'canal_ingreso',
+        'voucher_verificado',
+        'unidad_actual',
+        'sede_recepcion',
+    )
+    search_fields = (
+        'numero_expediente',
+        'clave_seguridad',
+        'dni_administrado',
+        'nombre_administrado',
+        'correo_administrado',
+        'procedimiento__codigo',
+        'procedimiento__denominacion',
+    )
+    autocomplete_fields = ('procedimiento', 'sede_recepcion', 'unidad_actual')
+    inlines = [DocumentoAdjuntoInline, TrazabilidadExpedienteInline]
+    readonly_fields = ('creado_en', 'actualizado_en')
+    date_hierarchy = 'fecha_ingreso'
+    ordering = ('-fecha_ingreso',)
+    list_per_page = 25
+    actions = ['marcar_como_observado_48h']
+
+    fieldsets = (
+        (
+            'Identificación del Expediente',
+            {
+                'fields': (
+                    'numero_expediente',
+                    'clave_seguridad',
+                    'procedimiento',
+                    'solicitante',
+                    'canal_ingreso',
+                    'sede_recepcion',
+                )
+            },
+        ),
+        (
+            'Datos del Administrado',
+            {
+                'fields': (
+                    'dni_administrado',
+                    'nombre_administrado',
+                    'correo_administrado',
+                    'telefono_administrado',
+                    'carrera_destino',
+                )
+            },
+        ),
+        (
+            'Pago y Comprobante TUPA',
+            {
+                'fields': (
+                    'monto_pagado',
+                    'numero_operacion_pago',
+                    'fecha_pago',
+                    'voucher_verificado',
+                )
+            },
+        ),
+        (
+            'Estado Procesal y Plazos',
+            {
+                'fields': (
+                    'estado',
+                    'unidad_actual',
+                    'asignado_a',
+                    'total_folios',
+                    'fecha_ingreso',
+                    'fecha_limite_legal',
+                    'fecha_limite_subsanacion',
+                    'fecha_resolucion',
+                )
+            },
+        ),
+        (
+            'Observaciones, Declaración Jurada y Dictamen',
+            {
+                'fields': (
+                    'declaracion_jurada_aceptada',
+                    'firma_simulada_en',
+                    'observaciones_solicitante',
+                    'aclaracion_ciudadano',
+                    'dictamen_tecnico',
+                    'creado_en',
+                    'actualizado_en',
+                ),
+                'classes': ('collapse',),
+            },
+        ),
+    )
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related('procedimiento', 'unidad_actual', 'sede_recepcion', 'solicitante')
+        )
+
+    @admin.action(description='Marcar seleccionados como OBSERVADO (plazo 48h hábiles)')
+    def marcar_como_observado_48h(self, request, queryset):
+        plazo = calcular_plazo_subsanacion()
+        actualizados = queryset.update(
+            estado=Expediente.EstadoExpediente.OBSERVADO,
+            fecha_limite_subsanacion=plazo,
+        )
+        self.message_user(
+            request,
+            f'{actualizados} expediente(s) marcados como OBSERVADO con plazo hasta {plazo:%d/%m/%Y %H:%M}.',
+        )
+
+
+@admin.register(DocumentoAdjunto)
+class DocumentoAdjuntoAdmin(admin.ModelAdmin):
+    list_display = (
+        'expediente',
+        'tipo_adjunto',
+        'nombre_original',
+        'rango_folios_col',
+        'estado_calificacion',
+        'version',
+    )
+    list_filter = ('tipo_adjunto', 'estado_calificacion')
+    search_fields = (
+        'expediente__numero_expediente',
+        'nombre_original',
+        'observacion_evaluador',
+    )
+    autocomplete_fields = ('expediente', 'requisito')
+    readonly_fields = ('creado_en', 'actualizado_en')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('expediente', 'requisito')
+
+    @admin.display(description='Folios')
+    def rango_folios_col(self, obj):
+        return obj.rango_folios or '—'
+
+
+@admin.register(TrazabilidadExpediente)
+class TrazabilidadExpedienteAdmin(admin.ModelAdmin):
+    list_display = ('expediente', 'etapa', 'estado_resultante', 'titulo', 'usuario', 'creado_en')
+    list_filter = ('etapa', 'estado_resultante')
+    search_fields = ('expediente__numero_expediente', 'titulo', 'descripcion')
+    autocomplete_fields = ('expediente',)
+    readonly_fields = ('creado_en',)
+    ordering = ('-creado_en',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('expediente', 'usuario')
