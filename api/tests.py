@@ -1,5 +1,5 @@
 from csv import DictReader
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from io import StringIO
 import os
@@ -10,6 +10,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -18,6 +19,7 @@ from django.db.models import ProtectedError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import AccessToken
 
 from config.env import get_bool_env, get_database_config, get_list_env, load_dotenv, parse_database_url
 
@@ -1304,3 +1306,365 @@ class AuthDualJWTAndRBACTest(TestCase):
         self.client.force_login(admin_user)
         res_admin = self.client.get(reverse('admin:api_perfilusuario_changelist'))
         self.assertEqual(res_admin.status_code, 200)
+
+
+class ExpedientesCiudadanosAPITest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        usuarios = get_user_model()
+        cls.titular = usuarios.objects.create_user(username='ciudadano-titular')
+        cls.otro = usuarios.objects.create_user(username='ciudadano-otro')
+        cls.operador = usuarios.objects.create_user(username='operador-expedientes')
+        PerfilUsuario.objects.create(user=cls.titular, numero_documento='70000001')
+        PerfilUsuario.objects.create(user=cls.otro, numero_documento='70000002')
+        PerfilUsuario.objects.create(
+            user=cls.operador, numero_documento='70000003', rol=PerfilUsuario.RolUsuario.OPERADOR,
+        )
+        cls.unidad = UnidadResponsable.objects.create(nombre='Mesa de Partes')
+        cls.procedimiento = Procedimiento.objects.create(
+            codigo='PA51004007',
+            denominacion='Traslado externo',
+            categoria=Categoria.objects.create(nombre='Admisión y traslados'),
+            unidad_responsable=cls.unidad,
+            plazo_dias_habiles=5,
+            canal_virtual=True,
+        )
+        Feriado.objects.create(fecha=date(2026, 12, 21), descripcion='Feriado de prueba')
+        cls.observado = Expediente.objects.create(
+            solicitante=cls.titular,
+            procedimiento=cls.procedimiento,
+            dni_administrado='70000001',
+            nombre_administrado='Ciudadano Titular',
+            correo_administrado='titular@example.com',
+            monto_pagado=Decimal('120.00'),
+            estado=Expediente.EstadoExpediente.OBSERVADO,
+            fecha_ingreso=datetime(2026, 12, 22, 15, tzinfo=dt_timezone.utc),
+            fecha_limite_subsanacion=timezone.now() + timedelta(hours=48),
+        )
+        cls.resuelto = Expediente.objects.create(
+            solicitante=cls.titular,
+            procedimiento=cls.procedimiento,
+            dni_administrado='70000001',
+            nombre_administrado='Ciudadano Titular',
+            estado=Expediente.EstadoExpediente.APROBADO,
+            fecha_ingreso=datetime(2026, 12, 18, 15, tzinfo=dt_timezone.utc),
+            fecha_resolucion=datetime(2026, 12, 23, 15, tzinfo=dt_timezone.utc),
+        )
+        cls.ajeno = Expediente.objects.create(
+            solicitante=cls.otro,
+            procedimiento=cls.procedimiento,
+            dni_administrado='70000002',
+            nombre_administrado='Ciudadano Otro',
+            estado=Expediente.EstadoExpediente.OBSERVADO,
+        )
+
+    def setUp(self):
+        self.media = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media))
+        cache.clear()
+        self.titular_jwt = self._credenciales(self.titular)
+        self.otro_jwt = self._credenciales(self.otro)
+        self.operador_jwt = self._credenciales(self.operador)
+        self.lista_url = reverse('api:mis-solicitudes')
+        self.detalle_url = self._detalle(self.observado)
+        self.subsanar_url = reverse('api:expediente-subsanar', args=[self.observado.numero_expediente])
+
+    @staticmethod
+    def _credenciales(usuario):
+        return {'HTTP_AUTHORIZATION': f'Bearer {AccessToken.for_user(usuario)}'}
+
+    @staticmethod
+    def _detalle(expediente):
+        return reverse('api:expediente-detalle', args=[expediente.numero_expediente])
+
+    @staticmethod
+    def _pdf(nombre='subsanado.pdf', contenido=b'%PDF-1.7\nDocumento de prueba\n'):
+        return SimpleUploadedFile(nombre, contenido, content_type='application/pdf')
+
+    def _documento(self, expediente=None, estado=DocumentoAdjunto.EstadoCalificacion.OBSERVADO):
+        return DocumentoAdjunto.objects.create(
+            expediente=expediente or self.observado,
+            archivo=self._pdf('original.pdf'),
+            folio_inicio=1,
+            folio_fin=2,
+            estado_calificacion=estado,
+            observacion_evaluador='Adjunta una copia legible.',
+        )
+
+    @staticmethod
+    def _url_documento(expediente, documento):
+        return reverse('api:expediente-documento', args=[expediente.numero_expediente, documento.pk])
+
+    def test_listado_filtra_titular_grupo_estado_y_mantiene_orden(self):
+        self._documento()
+        self.assertEqual(self.client.get(self.lista_url).status_code, 401)
+        respuesta = self.client.get(self.lista_url, **self.titular_jwt)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('no-store', respuesta.headers['Cache-Control'])
+        self.assertEqual(respuesta.json()['count'], 2)
+        observado, resuelto = respuesta.json()['results']
+        self.assertEqual(observado['numero_expediente'], self.observado.numero_expediente)
+        self.assertEqual(observado['procedimiento'], {'codigo': 'PA51004007', 'denominacion': 'Traslado externo'})
+        self.assertTrue(observado['requiere_subsanacion'])
+        self.assertEqual(observado['resumen_observacion'], 'Adjunta una copia legible.')
+        self.assertEqual(observado['plazo_dias_habiles'], 5)
+        self.assertEqual(resuelto['numero_expediente'], self.resuelto.numero_expediente)
+        self.assertEqual(resuelto['dias_transcurridos'], 2)
+        self.assertIsNotNone(resuelto['fecha_resolucion'])
+        self.assertFalse(resuelto['requiere_subsanacion'])
+
+        consultas = (
+            ({'grupo': 'en_curso'}, self.observado.numero_expediente),
+            ({'grupo': 'historial', 'estado': 'APROBADO'}, self.resuelto.numero_expediente),
+            ({'estado': 'OBSERVADO'}, self.observado.numero_expediente),
+        )
+        for parametros, codigo in consultas:
+            with self.subTest(parametros=parametros):
+                datos = self.client.get(self.lista_url, parametros, **self.titular_jwt).json()
+                self.assertEqual([item['numero_expediente'] for item in datos['results']], [codigo])
+        for parametros in ({'grupo': 'desconocido'}, {'estado': 'INEXISTENTE'}):
+            self.assertEqual(self.client.get(self.lista_url, parametros, **self.titular_jwt).status_code, 400)
+
+        respuesta = self.client.get(self.lista_url, {'grupo': 'historial', 'estado': 'OBSERVADO'}, **self.titular_jwt)
+        self.assertEqual(respuesta.json()['results'], [])
+        respuesta = self.client.get(self.lista_url, **self.otro_jwt)
+        self.assertEqual([item['numero_expediente'] for item in respuesta.json()['results']], [self.ajeno.numero_expediente])
+        self.assertEqual(self.client.get(self.lista_url, **self.operador_jwt).json()['results'], [])
+
+    def test_detalle_autoriza_titular_personal_y_consulta_anonima_con_clave(self):
+        documento = self._documento()
+        TrazabilidadExpediente.objects.create(
+            expediente=self.observado,
+            etapa=3,
+            estado_resultante=Expediente.EstadoExpediente.OBSERVADO,
+            titulo='Revisión observada',
+            creado_en=self.observado.fecha_ingreso + timedelta(days=1),
+        )
+        TrazabilidadExpediente.objects.create(
+            expediente=self.observado,
+            etapa=1,
+            estado_resultante=Expediente.EstadoExpediente.REGISTRADO,
+            titulo='Registro',
+            creado_en=self.observado.fecha_ingreso,
+        )
+        respuesta = self.client.get(self.detalle_url, **self.titular_jwt)
+        self.assertEqual(respuesta.status_code, 200)
+        datos = respuesta.json()
+        self.assertEqual(datos['etapa_actual'], 3)
+        self.assertEqual(datos['correo_administrado'], 'titular@example.com')
+        self.assertEqual(datos['monto_pagado'], '120.00')
+        self.assertEqual(datos['unidad_actual']['nombre'], 'Mesa de Partes')
+        self.assertEqual(datos['clave_seguridad'], self.observado.clave_seguridad)
+        self.assertEqual([evento['etapa'] for evento in datos['trazabilidad']], [1, 3])
+        self.assertTrue(datos['documentos'][0]['url_descarga'].endswith(self._url_documento(self.observado, documento)))
+        self.assertNotIn('archivo', datos['documentos'][0])
+        self.assertNotContains(respuesta, documento.archivo.name)
+        self.assertEqual(self.client.get(self.detalle_url, **self.operador_jwt).status_code, 200)
+        self.assertEqual(self.client.get(self.detalle_url, **self.otro_jwt).status_code, 403)
+        self.assertEqual(self.client.get(self.detalle_url).status_code, 401)
+
+        consulta = {'clave': f' {self.observado.clave_seguridad.lower()} '}
+        self.assertEqual(self.client.get(self.detalle_url, consulta, **self.otro_jwt).status_code, 403)
+        respuesta = self.client.get(self.detalle_url, consulta)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.json()['clave_seguridad'])
+        self.assertNotIn('?clave=', respuesta.json()['documentos'][0]['url_descarga'])
+        self.assertIn('no-store', respuesta.headers['Cache-Control'])
+        incorrecta = self.client.get(self.detalle_url, {'clave': 'incorrecta'})
+        inexistente = self.client.get('/api/v1/solicitudes/EXP-2026-999999/', {'clave': 'incorrecta'})
+        self.assertEqual(incorrecta.status_code, 404)
+        self.assertEqual(inexistente.status_code, 404)
+        self.assertEqual(incorrecta.json(), inexistente.json())
+
+    def test_consulta_por_clave_limita_intentos_por_expediente(self):
+        with mock.patch('api.solicitudes_views.ConsultaPorClaveThrottle.rate', '2/minute'):
+            for _ in range(2):
+                self.assertEqual(self.client.get(self.detalle_url, {'clave': 'incorrecta'}).status_code, 404)
+            self.assertEqual(
+                self.client.get(self.detalle_url, {'clave': self.observado.clave_seguridad}).status_code,
+                429,
+            )
+            self.assertEqual(self.client.get(self.detalle_url, **self.titular_jwt).status_code, 200)
+
+    def test_descarga_aplica_el_permiso_al_expediente_y_documento(self):
+        documento = self._documento()
+        ajeno = self._documento(self.ajeno)
+        url = self._url_documento(self.observado, documento)
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url, **self.otro_jwt).status_code, 403)
+        self.assertEqual(
+            self.client.get(self._url_documento(self.observado, ajeno), **self.titular_jwt).status_code,
+            404,
+        )
+        for parametros, cabeceras in (
+            ({}, self.titular_jwt),
+            ({}, self.operador_jwt),
+            ({'clave': self.observado.clave_seguridad}, {}),
+        ):
+            with self.subTest(parametros=parametros, autenticado=bool(cabeceras)):
+                respuesta = self.client.get(url, parametros, **cabeceras)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertIn('attachment', respuesta.headers['Content-Disposition'])
+                self.assertEqual(respuesta.headers['X-Content-Type-Options'], 'nosniff')
+                self.assertIn('no-store', respuesta.headers['Cache-Control'])
+                self.assertTrue(b''.join(respuesta.streaming_content).startswith(b'%PDF-'))
+        self.assertEqual(self.client.get(f'{settings.MEDIA_URL}{documento.archivo.name}').status_code, 404)
+
+    def test_servicio_media_privado_conserva_acceso_del_admin_autorizado(self):
+        from django.contrib.auth.models import AnonymousUser, Permission
+        from django.http import Http404
+        from django.test import RequestFactory
+
+        from config.urls import descargar_media
+
+        documento = self._documento()
+        ruta = documento.archivo.name
+        solicitud = RequestFactory().get(f'{settings.MEDIA_URL}{ruta}')
+        for usuario in (AnonymousUser(), self.titular):
+            solicitud.user = usuario
+            with self.assertRaises(Http404):
+                descargar_media(solicitud, ruta, self.media)
+
+        administrador = get_user_model().objects.create_user(username='gestor-media', is_staff=True)
+        administrador.user_permissions.add(
+            Permission.objects.get(content_type__app_label='api', codename='view_documentoadjunto'),
+        )
+        solicitud.user = administrador
+        respuesta = descargar_media(solicitud, ruta, self.media)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('attachment', respuesta.headers['Content-Disposition'])
+        respuesta.file_to_stream.close()
+
+        (Path(self.media) / 'archivo-publico.txt').write_text('Contenido público', encoding='utf-8')
+        solicitud.user = AnonymousUser()
+        respuesta = descargar_media(solicitud, 'archivo-publico.txt', self.media)
+        self.assertEqual(b''.join(respuesta.streaming_content), b'Contenido p\xc3\xbablico')
+        respuesta.file_to_stream.close()
+
+    def test_solo_titular_puede_subsanar_aun_con_clave(self):
+        documento = self._documento()
+        self.assertEqual(self.client.post(self.subsanar_url).status_code, 401)
+        for actor in (self.otro_jwt, self.operador_jwt):
+            respuesta = self.client.post(
+                f'{self.subsanar_url}?clave={self.observado.clave_seguridad}',
+                {f'documento_{documento.pk}': self._pdf()}, **actor,
+            )
+            self.assertEqual(respuesta.status_code, 403)
+        documento.refresh_from_db()
+        self.assertEqual(documento.version, 1)
+
+    def test_subsanar_reemplaza_observado_conserva_conforme_y_registra_evento(self):
+        observado = self._documento()
+        original = observado.archivo.name
+        conforme = self._documento(estado=DocumentoAdjunto.EstadoCalificacion.CONFORME)
+        archivo_conforme = conforme.archivo.name
+        TrazabilidadExpediente.objects.create(
+            expediente=self.observado,
+            etapa=3,
+            estado_resultante=Expediente.EstadoExpediente.OBSERVADO,
+            titulo='Observación técnica',
+        )
+        respuesta = self.client.post(
+            self.subsanar_url,
+            {f'documento_{observado.pk}': self._pdf(), 'aclaracion_ciudadano': 'Adjunto copia legible.'},
+            **self.titular_jwt,
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.content)
+        self.assertEqual(respuesta.json()['estado'], Expediente.EstadoExpediente.SUBSANADO)
+        self.assertEqual(respuesta.json()['etapa_actual'], 3)
+        self.observado.refresh_from_db()
+        observado.refresh_from_db()
+        conforme.refresh_from_db()
+        self.assertEqual(self.observado.aclaracion_ciudadano, 'Adjunto copia legible.')
+        self.assertEqual(observado.estado_calificacion, DocumentoAdjunto.EstadoCalificacion.PENDIENTE)
+        self.assertEqual(observado.version, 2)
+        self.assertNotEqual(observado.archivo.name, original)
+        self.assertEqual(observado.nombre_original, 'subsanado.pdf')
+        self.assertEqual(observado.tamano_bytes, len(b'%PDF-1.7\nDocumento de prueba\n'))
+        self.assertEqual((observado.folio_inicio, observado.folio_fin), (1, 2))
+        self.assertTrue(observado.archivo.storage.exists(original))
+        self.assertEqual(conforme.estado_calificacion, DocumentoAdjunto.EstadoCalificacion.CONFORME)
+        self.assertEqual(conforme.version, 1)
+        self.assertEqual(conforme.archivo.name, archivo_conforme)
+        evento = self.observado.trazabilidad.last()
+        self.assertEqual(evento.estado_resultante, Expediente.EstadoExpediente.SUBSANADO)
+        self.assertEqual(evento.usuario, self.titular)
+        self.assertEqual(evento.etapa, 3)
+
+        reintento = self.client.post(
+            self.subsanar_url, {f'documento_{observado.pk}': self._pdf()}, **self.titular_jwt,
+        )
+        self.assertEqual(reintento.status_code, 400)
+        observado.refresh_from_db()
+        self.assertEqual(observado.version, 2)
+        self.assertEqual(self.observado.trazabilidad.count(), 2)
+
+    def test_subsanar_rechaza_documentos_ajenos_conformes_y_archivos_invalidos(self):
+        observado = self._documento()
+        conforme = self._documento(estado=DocumentoAdjunto.EstadoCalificacion.CONFORME)
+        ajeno = self._documento(self.ajeno)
+        for documento in (ajeno, conforme):
+            with self.subTest(documento=documento.pk):
+                resultado = self.client.post(
+                    self.subsanar_url,
+                    {f'documento_{observado.pk}': self._pdf(), f'documento_{documento.pk}': self._pdf()},
+                    **self.titular_jwt,
+                )
+                self.assertEqual(resultado.status_code, 400)
+                self.assertIn(f'documento_{documento.pk}', resultado.json())
+
+        campo = f'documento_{observado.pk}'
+        valores_invalidos = (
+            {},
+            {campo: self._pdf('texto.txt')},
+            {campo: self._pdf(contenido=b'No es un PDF')},
+            {campo: self._pdf(contenido=b'%PDF-' + b'0' * (15 * 1024 * 1024))},
+            {campo: [self._pdf(), self._pdf()]},
+            {'documento_1234567890123456789': self._pdf()},
+        )
+        for datos in valores_invalidos:
+            self.assertEqual(self.client.post(self.subsanar_url, datos, **self.titular_jwt).status_code, 400)
+
+        observado.refresh_from_db()
+        self.observado.refresh_from_db()
+        self.assertEqual(observado.version, 1)
+        self.assertEqual(self.observado.estado, Expediente.EstadoExpediente.OBSERVADO)
+        self.assertEqual(self.observado.trazabilidad.count(), 0)
+
+    def test_subsanar_rechaza_al_vencer_y_si_no_hay_plazo(self):
+        documento = self._documento()
+        vencimiento = self.observado.fecha_limite_subsanacion
+        with mock.patch('api.solicitudes_views.timezone.now', return_value=vencimiento):
+            respuesta = self.client.post(
+                self.subsanar_url, {f'documento_{documento.pk}': self._pdf()}, **self.titular_jwt,
+            )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('fecha_limite_subsanacion', respuesta.json())
+
+        Expediente.objects.filter(pk=self.observado.pk).update(fecha_limite_subsanacion=None)
+        respuesta = self.client.post(
+            self.subsanar_url, {f'documento_{documento.pk}': self._pdf()}, **self.titular_jwt,
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertIn('fecha_limite_subsanacion', respuesta.json())
+
+    def test_subsanar_revierte_estado_y_limpia_archivo_si_falla_trazabilidad(self):
+        documento = self._documento()
+        archivo_original = documento.archivo.name
+        ruta = Path(self.media)
+        archivos_antes = {archivo.relative_to(ruta) for archivo in ruta.rglob('*') if archivo.is_file()}
+        with mock.patch('api.solicitudes_views.TrazabilidadExpediente.objects.create', side_effect=IntegrityError):
+            with self.assertRaises(IntegrityError):
+                self.client.post(
+                    self.subsanar_url, {f'documento_{documento.pk}': self._pdf()}, **self.titular_jwt,
+                )
+
+        self.observado.refresh_from_db()
+        documento.refresh_from_db()
+        self.assertEqual(documento.archivo.name, archivo_original)
+        self.assertEqual(documento.version, 1)
+        self.assertEqual(self.observado.estado, Expediente.EstadoExpediente.OBSERVADO)
+        self.assertEqual(
+            {archivo.relative_to(ruta) for archivo in ruta.rglob('*') if archivo.is_file()},
+            archivos_antes,
+        )

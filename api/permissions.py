@@ -79,3 +79,19 @@ class IsOwnerExpediente(BasePermission):
         if es_personal_administrativo(request.user):
             return True
         return getattr(obj, 'solicitante_id', None) == request.user.id
+
+
+class IsSolicitanteExpediente(IsOwnerExpediente):
+    """Restringe los cambios del ciudadano al titular del expediente."""
+
+    def has_object_permission(self, request, view, obj):
+        return obj.solicitante_id == request.user.pk
+
+
+class ConsultaAnonimaPorClave(BasePermission):
+    """El lookup de la vista valida la clave contra el expediente solicitado."""
+
+    def has_permission(self, request, view):
+        return not request.user.is_authenticated and bool(
+            request.query_params.get('clave', '').strip()
+        )
