@@ -7,10 +7,10 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
@@ -19,10 +19,13 @@ from .pagination import StandardResultsSetPagination
 from .permissions import ConsultaAnonimaPorClave, IsOwnerExpediente, IsSolicitanteExpediente
 from .solicitudes_archivos import respuesta_documento, validar_archivo_subsanacion
 from .solicitudes_serializers import (
+    ConsultaRapidaCredencialesSerializer,
+    ConsultaRapidaSeguimientoSerializer,
     ExpedienteDetalleSerializer,
     ExpedienteResumenSerializer,
     FiltrosMisSolicitudesSerializer,
     SubsanacionSerializer,
+    normalizar_credencial_expediente,
 )
 
 logger = logging.getLogger(__name__)
@@ -92,10 +95,41 @@ class ConsultaPorClaveThrottle(SimpleRateThrottle):
     def get_cache_key(self, request, view):
         if request.user.is_authenticated:
             return None
+        numero = view.kwargs.get('numero_expediente')
+        if numero is None and isinstance(request.data, dict):
+            numero = request.data.get('numero_expediente')
+        if not isinstance(numero, str):
+            return None
+        numero = normalizar_credencial_expediente(numero)
+        if len(numero) > 25 or not numero.isascii() or not numero.replace('-', '').isalnum():
+            return None
         return self.cache_format % {
             'scope': self.scope,
-            'ident': view.kwargs['numero_expediente'].upper(),
+            'ident': numero,
         }
+
+
+class ConsultaRapidaView(generics.GenericAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    parser_classes = [JSONParser, FormParser]
+    throttle_classes = [ConsultaPorClaveThrottle]
+    serializer_class = ConsultaRapidaCredencialesSerializer
+
+    def post(self, request, *args, **kwargs):
+        mensaje = {'detail': 'El número de expediente o la clave de seguridad no son válidos.'}
+        credenciales = self.get_serializer(data=request.data)
+        if not credenciales.is_valid():
+            return Response(mensaje, status=status.HTTP_400_BAD_REQUEST)
+
+        expediente = _detalle_queryset().filter(**credenciales.validated_data).first()
+        if expediente is None:
+            return Response(mensaje, status=status.HTTP_404_NOT_FOUND)
+
+        detalle = ConsultaRapidaSeguimientoSerializer(expediente, context=self.get_serializer_context())
+        respuesta = Response(detalle.data)
+        add_never_cache_headers(respuesta)
+        return respuesta
 
 
 class ConsultaExpedienteView(generics.GenericAPIView):
@@ -106,7 +140,7 @@ class ConsultaExpedienteView(generics.GenericAPIView):
     def get_queryset(self):
         queryset = super().get_queryset()
         if not self.request.user.is_authenticated:
-            clave = self.request.query_params.get('clave', '').strip().upper()
+            clave = normalizar_credencial_expediente(self.request.query_params.get('clave', ''))
             queryset = queryset.filter(clave_seguridad=clave)
         return queryset
 

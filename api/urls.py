@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import auth_views, solicitudes_views, views
+from . import auth_views, identidad_views, solicitudes_views, views
 
 app_name = 'api'
 
@@ -26,7 +26,13 @@ urlpatterns = [
     path('auth/refresh/', TokenRefreshView.as_view(), name='auth-refresh'),
     path('auth/me/', auth_views.AuthMeView.as_view(), name='auth-me'),
     path('auth/logout/', auth_views.AuthLogoutView.as_view(), name='auth-logout'),
+    path('identidad/reniec/<str:dni>/', identidad_views.ReniecSimuladoView.as_view(), name='reniec-simulado'),
     # Expedientes del ciudadano
+    path(
+        'solicitudes/consulta-rapida/',
+        solicitudes_views.ConsultaRapidaView.as_view(),
+        name='expediente-consulta-rapida',
+    ),
     path('mis-solicitudes/', solicitudes_views.MisSolicitudesView.as_view(), name='mis-solicitudes'),
     path(
         'solicitudes/<str:numero_expediente>/',
