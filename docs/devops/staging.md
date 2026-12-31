@@ -86,7 +86,7 @@ Flujo de un archivo `MEDIA` en Staging:
 | `DJANGO_STATIC_ROOT` | `<backend>/staticfiles` | En Render/Docker suele ser `/app/staticfiles`. `collectstatic` escribe ahí. |
 | `DJANGO_MEDIA_ROOT` | `<backend>/media` | En Render con disco: `/var/data/media`. |
 | `DJANGO_MEDIA_URL` | `/media/` | Normalizada con `/` inicial y final. |
-| `DJANGO_SERVE_MEDIA` | Igual a `DEBUG` | `False` en Staging con S3; `True` si se usa disco y Django debe servir `/media/`. |
+| `DJANGO_SERVE_MEDIA` | Igual a `DEBUG` | Mantener `False` en Staging/Producción. En `DEBUG` Django sirve `/media/` para desarrollo; en producción los adjuntos se entregan por endpoint autenticado o URL firmada S3. |
 
 Con `DEBUG=False`, Django usa `whitenoise.storage.CompressedManifestStaticFilesStorage` y añade `WhiteNoiseMiddleware`. Con `DEBUG=True`, usa el almacenamiento simple de Django y no añade WhiteNoise, para que `runserver` y los tests locales no requieran `collectstatic`.
 
