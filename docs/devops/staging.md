@@ -67,6 +67,8 @@ Flujo de un archivo `MEDIA` en Staging:
 | `DJANGO_ALLOWED_HOSTS` | Sí | `<servicio-backend>.onrender.com` (separado por comas si hay más). |
 | `CORS_ALLOWED_ORIGINS` | Sí | `https://<frontend-staging>.vercel.app` |
 | `CSRF_TRUSTED_ORIGINS` | Sí | `https://<frontend-staging>.vercel.app` |
+| `JWT_ACCESS_MINUTES` | Opcional | `60` (vigencia del access token JWT). |
+| `JWT_REFRESH_DAYS` | Opcional | `7` (vigencia del refresh token JWT). |
 | `DJANGO_TRUST_PROXY_SSL_HEADER` | Recomendado en Render | `True` (`SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')`). |
 | `DJANGO_SECURE_SSL_REDIRECT` | Recomendado en Render | `True` |
 | `DJANGO_SECURE_COOKIES` | Recomendado en Render | `True` (activa `SESSION_COOKIE_SECURE` y `CSRF_COOKIE_SECURE`). |
@@ -113,6 +115,7 @@ Comportamiento adicional fijado en `settings.py`: `AWS_DEFAULT_ACL=None` (bucket
 | `GUNICORN_WORKERS` | `2` | Ajustar según plan/CPU. |
 | `GUNICORN_TIMEOUT` | `60` | Segundos. |
 | `RUN_IMPORT_TUPA` | `false` | En `render.yaml` está en `True` para poblar el catálogo en el primer despliegue. `import_tupa` usa `update_or_create` para procedimientos/requisitos y `get_or_create` para catálogo relacionado; puede repetirse. Si se desea evitar reimportar en cada reinicio, cambiarlo a `False` tras la carga inicial. |
+| `RUN_SEED_DEMO_USERS` | `false` | Ejecuta `seed_demo_users` al arrancar (Docker/entrypoint). Habilitar cuando el comando de autenticación del Sprint 3 esté integrado. |
 | `DJANGO_EMAIL_BACKEND` | `console` con `DEBUG=True`; `smtp` con `DEBUG=False` | Django 6.1 usa `MAILERS`; las variables `EMAIL_*` globales están deprecadas y no se definen. |
 | `DJANGO_EMAIL_HOST` / `DJANGO_EMAIL_PORT` | `localhost` / `25` (`587` con TLS, `465` con SSL) | Configurar un proveedor real si se usará correo. |
 | `DJANGO_EMAIL_HOST_USER` / `DJANGO_EMAIL_HOST_PASSWORD` | Vacío | Credenciales SMTP; no versionar. |
