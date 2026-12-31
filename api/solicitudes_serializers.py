@@ -133,3 +133,67 @@ class ExpedienteDetalleSerializer(ExpedienteResumenSerializer):
 
 class SubsanacionSerializer(serializers.Serializer):
     aclaracion_ciudadano = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+def normalizar_credencial_expediente(valor):
+    return ''.join(valor.split()).upper()
+
+
+class ConsultaRapidaCredencialesSerializer(serializers.Serializer):
+    numero_expediente = serializers.CharField(max_length=100)
+    clave_seguridad = serializers.CharField(max_length=100)
+
+    def validate(self, attrs):
+        valores = {campo: normalizar_credencial_expediente(valor) for campo, valor in attrs.items()}
+        if len(valores['numero_expediente']) > 25 or len(valores['clave_seguridad']) > 20:
+            raise serializers.ValidationError('Las credenciales superan la longitud admitida.')
+        return valores
+
+
+class DocumentoFoliadoSerializer(DocumentoExpedienteSerializer):
+    class Meta(DocumentoExpedienteSerializer.Meta):
+        fields = (
+            'id', 'requisito_id', 'tipo_adjunto', 'nombre_original', 'tamano_bytes',
+            'folio_inicio', 'folio_fin', 'rango_folios', 'estado_calificacion', 'url_descarga',
+        )
+
+
+class ConsultaRapidaSeguimientoSerializer(ExpedienteDetalleSerializer):
+    documentos = DocumentoFoliadoSerializer(many=True, read_only=True)
+    timeline = serializers.SerializerMethodField()
+
+    class Meta(ExpedienteDetalleSerializer.Meta):
+        fields = (
+            'numero_expediente', 'procedimiento', 'estado', 'fecha_ingreso', 'fecha_resolucion',
+            'plazo_dias_habiles', 'dias_transcurridos', 'fecha_limite_legal', 'unidad_actual',
+            'etapa_actual', 'total_folios', 'documentos', 'timeline',
+        )
+
+    def get_timeline(self, expediente):
+        etapas = (
+            'Registro y Recepción Digital',
+            'Revisión Documental y Foliación',
+            'Evaluación de Idoneidad',
+            'Emisión de Dictamen o Resolución',
+            'Notificación y Resultados',
+        )
+        actual = self.get_etapa_actual(expediente)
+        resuelto = expediente.estado in (Expediente.EstadoExpediente.APROBADO, Expediente.EstadoExpediente.RECHAZADO)
+        fechas = {1: expediente.fecha_ingreso, 5: expediente.fecha_resolucion}
+        fechas.update({evento.etapa: evento.creado_en for evento in expediente.trazabilidad.all()})
+        fecha_iso = serializers.DateTimeField()
+        resultado = []
+        for etapa, titulo in enumerate(etapas, start=1):
+            if etapa < actual or resuelto:
+                estado = 'COMPLETADA'
+            elif etapa == actual:
+                estado = 'ACTUAL'
+            else:
+                estado = 'PENDIENTE'
+            resultado.append({
+                'etapa': etapa,
+                'titulo': titulo,
+                'estado': estado,
+                'fecha': fecha_iso.to_representation(fechas.get(etapa)) if etapa <= actual else None,
+            })
+        return resultado

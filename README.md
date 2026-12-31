@@ -144,6 +144,11 @@ Los estados aprobados y rechazados corresponden a `historial`. El listado incluy
 
 En almacenamiento S3 o servidores de archivos, mantén el prefijo `expedientes/` privado y usa el endpoint de descarga. Los documentos se descargan como adjuntos y conservan su nombre original.
 
+### Consulta rápida e identidad simulada
+
+- `POST /api/v1/solicitudes/consulta-rapida/` admite JSON con `numero_expediente` y `clave_seguridad`. Ignora espacios y mayúsculas al comparar. Devuelve el estado, `etapa_actual`, `timeline` de cinco etapas, plazo legal, unidad y documentos foliados. Cada etapa tiene `etapa`, `titulo`, `estado` (`COMPLETADA`, `ACTUAL` o `PENDIENTE`) y `fecha` cuando está registrada. Para descargar, usa `url_descarga` con la clave ingresada como `?clave=...`. La consulta devuelve el mismo mensaje si el expediente no existe o la clave es incorrecta.
+- `GET /api/v1/identidad/reniec/{dni}/` requiere JWT y exactamente ocho dígitos. Devuelve `validado`, `modo: "simulacion"`, `dni`, `nombres` y `apellidos`. Si el perfil existe, su titular y el personal autorizado pueden consultar sus nombres registrados. Los demás DNI reciben datos de demostración determinísticos. El servicio funciona localmente sin PIDE ni RENIEC.
+
 ## Pruebas
 
 ```bash
