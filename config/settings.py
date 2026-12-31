@@ -37,6 +37,21 @@ ALLOWED_HOSTS = get_list_env(
     default=get_list_env('ALLOWED_HOSTS', default=['localhost', '127.0.0.1']),
 )
 
+# Detrás de un proxy HTTPS (Render/Railway/Vercel) confiar en X-Forwarded-Proto.
+if get_bool_env('DJANGO_TRUST_PROXY_SSL_HEADER', default=False):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+SECURE_SSL_REDIRECT = get_bool_env('DJANGO_SECURE_SSL_REDIRECT', default=False)
+SECURE_COOKIES = get_bool_env('DJANGO_SECURE_COOKIES', default=False)
+SESSION_COOKIE_SECURE = SECURE_COOKIES
+CSRF_COOKIE_SECURE = SECURE_COOKIES
+SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_SECURE_HSTS_SECONDS', '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = get_bool_env(
+    'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS',
+    default=False,
+)
+SECURE_HSTS_PRELOAD = get_bool_env('DJANGO_SECURE_HSTS_PRELOAD', default=False)
+
 
 # Application definition
 
@@ -64,6 +79,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+if not DEBUG:
+    MIDDLEWARE.insert(2, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'config.urls'
 
@@ -120,11 +138,49 @@ USE_TZ = True
 
 
 # Static & Media files
-STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_URL = '/static/'
+STATIC_ROOT = Path(
+    os.getenv('DJANGO_STATIC_ROOT', str(BASE_DIR / 'staticfiles'))
+)
 
-MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_URL = os.getenv('DJANGO_MEDIA_URL', '/media/')
+if not MEDIA_URL.startswith('/'):
+    MEDIA_URL = f'/{MEDIA_URL}'
+if not MEDIA_URL.endswith('/'):
+    MEDIA_URL = f'{MEDIA_URL}/'
+MEDIA_ROOT = Path(
+    os.getenv('DJANGO_MEDIA_ROOT', str(BASE_DIR / 'media'))
+)
+SERVE_MEDIA = get_bool_env('DJANGO_SERVE_MEDIA', default=DEBUG)
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': (
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+            if not DEBUG
+            else 'django.contrib.staticfiles.storage.StaticFilesStorage'
+        ),
+    },
+}
+
+if get_bool_env('USE_S3_MEDIA', default=False):
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+    }
+    AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID', '')
+    AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
+    AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME', '')
+    AWS_S3_ENDPOINT_URL = os.getenv('AWS_S3_ENDPOINT_URL') or None
+    AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME') or None
+    AWS_S3_CUSTOM_DOMAIN = os.getenv('AWS_S3_CUSTOM_DOMAIN') or None
+    AWS_S3_SIGNATURE_VERSION = os.getenv('AWS_S3_SIGNATURE_VERSION', 's3v4')
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = get_bool_env('AWS_QUERYSTRING_AUTH', default=True)
+    AWS_QUERYSTRING_EXPIRE = int(os.getenv('AWS_QUERYSTRING_EXPIRE', '3600'))
+    AWS_S3_FILE_OVERWRITE = False
 
 
 # Default primary key field type
@@ -164,9 +220,38 @@ REST_FRAMEWORK = {
 }
 
 
-# Email
+# Email (Django 6.1 MAILERS API; EMAIL_* settings are deprecated)
+MAILER_BACKEND = os.getenv(
+    'DJANGO_EMAIL_BACKEND',
+    (
+        'django.core.mail.backends.console.EmailBackend'
+        if DEBUG
+        else 'django.core.mail.backends.smtp.EmailBackend'
+    ),
+)
+MAILER_OPTIONS = {}
+if MAILER_BACKEND == 'django.core.mail.backends.smtp.EmailBackend':
+    email_use_tls = get_bool_env('DJANGO_EMAIL_USE_TLS', default=False)
+    email_use_ssl = get_bool_env('DJANGO_EMAIL_USE_SSL', default=False)
+    if email_use_tls and email_use_ssl:
+        raise ValueError(
+            'DJANGO_EMAIL_USE_TLS and DJANGO_EMAIL_USE_SSL are mutually exclusive.'
+        )
+    default_email_port = (
+        '465' if email_use_ssl else ('587' if email_use_tls else '25')
+    )
+    MAILER_OPTIONS = {
+        'host': os.getenv('DJANGO_EMAIL_HOST', 'localhost'),
+        'port': int(os.getenv('DJANGO_EMAIL_PORT', default_email_port)),
+        'username': os.getenv('DJANGO_EMAIL_HOST_USER') or None,
+        'password': os.getenv('DJANGO_EMAIL_HOST_PASSWORD') or None,
+        'use_tls': email_use_tls,
+        'use_ssl': email_use_ssl,
+    }
+
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': MAILER_BACKEND,
+        'OPTIONS': MAILER_OPTIONS,
     },
 }
