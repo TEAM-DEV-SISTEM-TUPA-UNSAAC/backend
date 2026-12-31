@@ -1,7 +1,8 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import auth_views, calificacion_views, identidad_views, solicitudes_views, views
+from . import admin_expedientes_views, auth_views, identidad_views, solicitudes_views, views
+from . import calificacion_views
 
 app_name = 'api'
 
@@ -50,19 +51,27 @@ urlpatterns = [
         solicitudes_views.SubsanarExpedienteView.as_view(),
         name='expediente-subsanar',
     ),
-    # Catálogo público TUPA
+    # Panel Administrativo (Operativo, Alertas y Ventanilla Presencial)
     path(
-        'catalogo/procedimientos/',
-        views.ProcedimientoListView.as_view(),
-        name='procedimiento-list',
+        'admin/expedientes/',
+        admin_expedientes_views.AdminExpedientesListView.as_view(),
+        name='admin-expedientes-list',
     ),
     path(
-        'catalogo/procedimientos/<str:codigo>/',
-        views.ProcedimientoDetailView.as_view(),
-        name='procedimiento-detail',
+        'admin/expedientes/presencial/',
+        admin_expedientes_views.AdminRegistroPresencialView.as_view(),
+        name='admin-expediente-presencial',
     ),
-    path('catalogo/kpis/', views.catalogo_kpis, name='catalogo-kpis'),
-    path('catalogo/filtros/', views.catalogo_filtros, name='catalogo-filtros'),
+    path(
+        'admin/alertas-criticas/',
+        admin_expedientes_views.AdminAlertasCriticasView.as_view(),
+        name='admin-alertas-criticas',
+    ),
+    path(
+        'admin/sedes/',
+        admin_expedientes_views.AdminSedesListView.as_view(),
+        name='admin-sedes-list',
+    ),
     # Calificación documental, dictamen y descarga ZIP (Backoffice)
     path(
         'admin/expedientes/<str:numero_expediente>/documentos/<int:documento_id>/calificar/',
@@ -89,4 +98,17 @@ urlpatterns = [
         calificacion_views.DescargarExpedienteZipView.as_view(),
         name='admin-expediente-descargar-zip',
     ),
+    # Catálogo público TUPA
+    path(
+        'catalogo/procedimientos/',
+        views.ProcedimientoListView.as_view(),
+        name='procedimiento-list',
+    ),
+    path(
+        'catalogo/procedimientos/<str:codigo>/',
+        views.ProcedimientoDetailView.as_view(),
+        name='procedimiento-detail',
+    ),
+    path('catalogo/kpis/', views.catalogo_kpis, name='catalogo-kpis'),
+    path('catalogo/filtros/', views.catalogo_filtros, name='catalogo-filtros'),
 ]
