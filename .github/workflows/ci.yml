@@ -55,4 +55,8 @@ jobs:
         run: python manage.py collectstatic --noinput
 
       - name: Run test suite
-        run: python manage.py test
+        env:
+          DJANGO_MEDIA_ROOT: ${{ runner.temp }}/tupa-media
+        run: |
+          mkdir -p "$DJANGO_MEDIA_ROOT"
+          python manage.py test
