@@ -1,10 +1,16 @@
+import re
+from decimal import Decimal
+from uuid import uuid4
+
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from .business_days import contar_dias_habiles_transcurridos
 from .models import DocumentoAdjunto, Expediente, Procedimiento, TrazabilidadExpediente
+from .permissions import obtener_perfil
 from .serializers import UnidadResponsableResumenSerializer
+from .solicitudes_archivos import guardar_adjuntos_atomicamente, validar_archivo_solicitud
 
 
 class ProcedimientoExpedienteSerializer(serializers.ModelSerializer):
@@ -129,6 +135,146 @@ class ExpedienteDetalleSerializer(ExpedienteResumenSerializer):
     def get_etapa_actual(self, expediente):
         eventos = list(expediente.trazabilidad.all())
         return expediente.etapa_segun_trazabilidad(eventos[-1] if eventos else None)
+
+
+class SolicitudVirtualSerializer(serializers.ModelSerializer):
+    procedimiento_codigo = serializers.CharField(max_length=20, write_only=True)
+    telefono_administrado = serializers.RegexField(
+        regex=r'\A[0-9]{9}\Z', error_messages={'invalid': 'Ingresa los 9 dígitos de tu celular.'},
+    )
+    declaracion_jurada_aceptada = serializers.BooleanField(required=True)
+
+    class Meta:
+        model = Expediente
+        fields = (
+            'procedimiento_codigo', 'dni_administrado', 'nombre_administrado', 'correo_administrado',
+            'telefono_administrado', 'carrera_destino', 'observaciones_solicitante',
+            'declaracion_jurada_aceptada', 'firma_simulada_en', 'numero_operacion_pago', 'fecha_pago',
+        )
+        extra_kwargs = {
+            'dni_administrado': {'required': False},
+            'nombre_administrado': {'required': False},
+            'correo_administrado': {'required': True, 'allow_blank': False},
+        }
+
+    def validate_declaracion_jurada_aceptada(self, aceptada):
+        if not aceptada:
+            raise serializers.ValidationError('Debes aceptar la declaración jurada.')
+        return aceptada
+
+    def validate(self, attrs):
+        codigo = attrs.pop('procedimiento_codigo').upper()
+        procedimiento = Procedimiento.objects.filter(codigo=codigo, activo=True).first()
+        if procedimiento is None:
+            raise serializers.ValidationError({'procedimiento_codigo': 'El trámite no existe o está inactivo.'})
+        if not procedimiento.canal_virtual:
+            raise serializers.ValidationError({'procedimiento_codigo': 'El trámite requiere atención presencial.'})
+
+        usuario = self.context['request'].user
+        perfil = obtener_perfil(usuario)
+        dni = attrs.get('dni_administrado')
+        if perfil:
+            if dni and dni != perfil.numero_documento:
+                raise serializers.ValidationError({'dni_administrado': 'El documento debe coincidir con tu perfil.'})
+            dni = perfil.numero_documento
+        elif not dni or not re.fullmatch(r'[0-9]{8}', dni):
+            raise serializers.ValidationError({'dni_administrado': 'Ingresa un DNI de 8 dígitos.'})
+
+        nombre = usuario.get_full_name().strip() or attrs.get('nombre_administrado')
+        if not nombre:
+            raise serializers.ValidationError({'nombre_administrado': 'Ingresa el nombre del solicitante.'})
+        if len(nombre) > self.fields['nombre_administrado'].max_length:
+            raise serializers.ValidationError({'nombre_administrado': 'El nombre registrado es demasiado largo.'})
+        attrs.update(
+            procedimiento=procedimiento, solicitante=usuario,
+            dni_administrado=dni, nombre_administrado=nombre,
+        )
+
+        if procedimiento.es_gratuito:
+            if attrs.get('numero_operacion_pago') or attrs.get('fecha_pago'):
+                raise serializers.ValidationError({'voucher': 'El trámite gratuito no requiere comprobante de pago.'})
+        else:
+            errores = {}
+            if not attrs.get('numero_operacion_pago'):
+                errores['numero_operacion_pago'] = 'Ingresa el número de operación del pago.'
+            if not attrs.get('fecha_pago'):
+                errores['fecha_pago'] = 'Ingresa la fecha del pago.'
+            if errores:
+                raise serializers.ValidationError(errores)
+
+        attrs['adjuntos'] = self._validar_adjuntos(procedimiento)
+        return attrs
+
+    def _validar_adjuntos(self, procedimiento):
+        request = self.context['request']
+        requisitos = {f'requisito_{item.pk}': item for item in procedimiento.requisitos.order_by('orden')}
+        archivos = list(requisitos.items())
+        if not procedimiento.es_gratuito:
+            archivos.append(('voucher', None))
+        permitidos = {campo for campo, _ in archivos}
+        enviados = set(request.FILES) | {
+            campo for campo in request.data if campo.startswith('requisito_') or campo == 'voucher'
+        }
+        if enviados - permitidos:
+            raise serializers.ValidationError({
+                campo: 'Este archivo no corresponde al trámite.' for campo in sorted(enviados - permitidos)
+            })
+
+        adjuntos = []
+        for campo, requisito in archivos:
+            valores = request.FILES.getlist(campo)
+            if campo not in enviados:
+                if requisito is None or requisito.es_obligatorio:
+                    raise serializers.ValidationError({campo: 'Adjunta el archivo requerido.'})
+                continue
+            if len(valores) != 1 or len(request.data.getlist(campo)) != 1:
+                raise serializers.ValidationError({campo: 'Envía un solo archivo por campo.'})
+
+            archivo = valores[0]
+            extension, folios = validar_archivo_solicitud(campo, archivo, requisito)
+            adjuntos.append((requisito, archivo, extension, folios))
+        return adjuntos
+
+    def create(self, validated_data):
+        adjuntos = validated_data.pop('adjuntos')
+        procedimiento = validated_data['procedimiento']
+        estado = Expediente.EstadoExpediente
+        tipo = DocumentoAdjunto.TipoAdjunto
+
+        with guardar_adjuntos_atomicamente() as archivos_guardados:
+            expediente = Expediente.objects.create(
+                **validated_data,
+                canal_ingreso=Expediente.CanalIngreso.VIRTUAL,
+                estado=estado.EN_CALIFICACION,
+                monto_pagado=Decimal('0.00') if procedimiento.es_gratuito else procedimiento.monto_principal,
+                total_folios=sum(folios for _, _, _, folios in adjuntos),
+            )
+            inicio = 1
+            for requisito, archivo, extension, folios in adjuntos:
+                documento = DocumentoAdjunto(
+                    expediente=expediente,
+                    requisito=requisito,
+                    tipo_adjunto=tipo.REQUISITO if requisito else tipo.VOUCHER,
+                    nombre_original=archivo.name,
+                    tamano_bytes=archivo.size,
+                    folio_inicio=inicio,
+                    folio_fin=inicio + folios - 1,
+                )
+                documento.archivo.save(f'{uuid4().hex}{extension}', archivo, save=False)
+                archivos_guardados.append((documento.archivo.storage, documento.archivo.name))
+                documento.save()
+                inicio += folios
+
+            TrazabilidadExpediente.objects.create(
+                expediente=expediente, etapa=1, estado_resultante=estado.REGISTRADO,
+                titulo='Registro y Recepción Digital', descripcion='Solicitud virtual recibida.',
+                usuario=expediente.solicitante,
+            )
+            TrazabilidadExpediente.objects.create(
+                expediente=expediente, etapa=2, estado_resultante=expediente.estado,
+                titulo='En Calificación', descripcion='Expediente derivado a la unidad responsable.',
+            )
+        return expediente
 
 
 class SubsanacionSerializer(serializers.Serializer):

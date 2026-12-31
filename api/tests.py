@@ -1,11 +1,14 @@
 from csv import DictReader
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
-from io import StringIO
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
+
+from PIL import Image
+from pypdf import PdfWriter
 
 from django.conf import settings
 from django.contrib import admin
@@ -1668,3 +1671,217 @@ class ExpedientesCiudadanosAPITest(TestCase):
             {archivo.relative_to(ruta) for archivo in ruta.rglob('*') if archivo.is_file()},
             archivos_antes,
         )
+
+
+class SolicitudVirtualAPITest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('import_tupa', stdout=StringIO())
+        cls.usuario = get_user_model().objects.create_user(
+            username='ciudadano-solicitante', first_name='María', last_name='Quispe',
+        )
+        PerfilUsuario.objects.create(user=cls.usuario, numero_documento='70000001')
+        cls.pagado = Procedimiento.objects.get(codigo='PA51004007')
+        cls.gratuito = Procedimiento.objects.get(codigo='PA510077C8')
+        cls.requisitos = list(cls.pagado.requisitos.order_by('orden'))
+        cls.primer_campo = f'requisito_{cls.requisitos[0].pk}'
+        cls.campo_dni = f'requisito_{cls.requisitos[1].pk}'
+        cls.campo_silabos = f'requisito_{cls.requisitos[4].pk}'
+
+    def setUp(self):
+        self.media = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(override_settings(MEDIA_ROOT=self.media))
+        self.url = reverse('api:solicitud-crear')
+        self.jwt = {'HTTP_AUTHORIZATION': f'Bearer {AccessToken.for_user(self.usuario)}'}
+
+    @staticmethod
+    def _pdf(nombre='requisito.pdf', *, paginas=1, adjunto_bytes=0):
+        buffer = BytesIO()
+        with PdfWriter() as escritor:
+            for _ in range(paginas):
+                escritor.add_blank_page(width=100, height=100)
+            if adjunto_bytes:
+                escritor.add_attachment('anexo.txt', b'0' * adjunto_bytes)
+            escritor.write(buffer)
+        return SimpleUploadedFile(nombre, buffer.getvalue(), content_type='application/pdf')
+
+    @staticmethod
+    def _imagen(nombre='voucher.png', *, formato='PNG', mime='image/png'):
+        buffer = BytesIO()
+        with Image.new('RGB', (10, 10)) as imagen:
+            imagen.save(buffer, format=formato)
+        return SimpleUploadedFile(nombre, buffer.getvalue(), content_type=mime)
+
+    def _datos(self, procedimiento=None):
+        procedimiento = procedimiento or self.pagado
+        datos = {
+            'procedimiento_codigo': procedimiento.codigo,
+            'dni_administrado': '70000001',
+            'nombre_administrado': 'María Quispe',
+            'correo_administrado': 'maria@example.com',
+            'telefono_administrado': '987654321',
+            'carrera_destino': 'Ingeniería Informática',
+            'observaciones_solicitante': 'Presentación en línea',
+            'declaracion_jurada_aceptada': 'true',
+            'firma_simulada_en': timezone.now().isoformat(),
+        }
+        for requisito in procedimiento.requisitos.order_by('-orden'):
+            datos[f'requisito_{requisito.pk}'] = self._pdf()
+        if not procedimiento.es_gratuito:
+            datos.update(numero_operacion_pago='000125', fecha_pago='2026-12-28', voucher=self._imagen())
+        return datos
+
+    def _sin_registros_ni_archivos(self):
+        self.assertFalse(Expediente.objects.exists())
+        self.assertFalse(DocumentoAdjunto.objects.exists())
+        self.assertFalse(TrazabilidadExpediente.objects.exists())
+        self.assertFalse(SecuenciaExpediente.objects.exists())
+        self.assertFalse(any(ruta.is_file() for ruta in self.media.rglob('*')))
+
+    def _rechaza(self, datos, campo):
+        respuesta = self.client.post(self.url, datos, **self.jwt)
+        self.assertEqual(respuesta.status_code, 400, respuesta.content)
+        self.assertIn(campo, respuesta.json())
+        self._sin_registros_ni_archivos()
+
+    def test_registra_traslado_con_pago_folios_y_trazabilidad(self):
+        datos = self._datos()
+        datos[self.primer_campo] = self._pdf('solicitud.pdf', paginas=3)
+        datos[self.campo_dni] = self._imagen('dni.jpg', formato='JPEG', mime='image/jpeg')
+        respuesta = self.client.post(self.url, datos, **self.jwt)
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        self.assertIn('no-store', respuesta['Cache-Control'])
+        detalle = respuesta.json()
+        expediente = Expediente.objects.get()
+        self.assertRegex(detalle['numero_expediente'], r'^EXP-[0-9]{4}-000001$')
+        self.assertRegex(detalle['clave_seguridad'], r'^UNS-[A-Z2-9]{4}-SEC$')
+        self.assertEqual(expediente.solicitante, self.usuario)
+        self.assertEqual(expediente.monto_pagado, self.pagado.monto_principal)
+        self.assertEqual(expediente.numero_operacion_pago, '000125')
+        self.assertFalse(expediente.voucher_verificado)
+        self.assertTrue(expediente.declaracion_jurada_aceptada)
+        self.assertIsNotNone(expediente.firma_simulada_en)
+        self.assertEqual(expediente.unidad_actual, self.pagado.unidad_responsable)
+        limite = sumar_dias_habiles(expediente.fecha_ingreso, self.pagado.plazo_dias_habiles)
+        self.assertEqual(detalle['fecha_limite_legal'], limite.isoformat())
+        self.assertEqual(detalle['estado'], 'EN_CALIFICACION')
+        self.assertEqual(detalle['etapa_actual'], 2)
+        self.assertEqual(detalle['total_folios'], 11)
+        self.assertEqual(
+            [(item['etapa'], item['estado_resultante']) for item in detalle['trazabilidad']],
+            [(1, 'REGISTRADO'), (2, 'EN_CALIFICACION')],
+        )
+        documentos = detalle['documentos']
+        self.assertEqual([doc['requisito_id'] for doc in documentos], [r.pk for r in self.requisitos] + [None])
+        self.assertEqual(
+            [(doc['folio_inicio'], doc['folio_fin']) for doc in documentos],
+            [(1, 3)] + [(folio, folio) for folio in range(4, 12)],
+        )
+        self.assertEqual(documentos[-1]['tipo_adjunto'], 'VOUCHER')
+        self.assertEqual(sum(ruta.is_file() for ruta in self.media.rglob('*')), 9)
+        descarga = self.client.get(documentos[0]['url_descarga'], **self.jwt)
+        self.assertEqual(descarga.status_code, 200)
+        self.assertTrue(b''.join(descarga.streaming_content).startswith(b'%PDF-'))
+        bandeja = self.client.get(reverse('api:mis-solicitudes'), **self.jwt).json()
+        self.assertEqual(bandeja['results'][0]['numero_expediente'], expediente.numero_expediente)
+
+    def test_crea_tramite_gratuito_sin_voucher_y_admite_omitir_requisito_opcional(self):
+        requisito = self.gratuito.requisitos.first()
+        Requisito.objects.filter(pk=requisito.pk).update(es_obligatorio=False)
+        datos = self._datos(self.gratuito)
+        datos.pop(f'requisito_{requisito.pk}')
+        respuesta = self.client.post(self.url, datos, **self.jwt)
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        self.assertEqual(respuesta.json()['monto_pagado'], '0.00')
+        self.assertEqual(len(respuesta.json()['documentos']), 4)
+        self.assertFalse(DocumentoAdjunto.objects.filter(tipo_adjunto='VOUCHER').exists())
+
+    def test_requiere_jwt_y_multipart(self):
+        self.assertEqual(self.client.post(self.url, self._datos()).status_code, 401)
+        self.assertEqual(self.client.post(self.url, {}, content_type='application/json', **self.jwt).status_code, 415)
+        self._sin_registros_ni_archivos()
+
+    def test_rechaza_tramite_presencial_inactivo_o_inexistente(self):
+        for codigo in ('PA51000A49', 'INEXISTENTE', self.pagado.codigo):
+            with self.subTest(codigo=codigo):
+                datos = self._datos()
+                datos['procedimiento_codigo'] = codigo
+                if codigo == self.pagado.codigo:
+                    Procedimiento.objects.filter(pk=self.pagado.pk).update(activo=False)
+                self._rechaza(datos, 'procedimiento_codigo')
+
+    def test_exige_declaracion_aceptada_y_valida_contacto_e_identidad(self):
+        for campo, valor in (
+            ('declaracion_jurada_aceptada', None), ('declaracion_jurada_aceptada', 'false'),
+            ('correo_administrado', 'correo-inválido'), ('telefono_administrado', '98765432'),
+            ('dni_administrado', '70000002'),
+        ):
+            with self.subTest(campo=campo, valor=valor):
+                datos = self._datos()
+                if valor is None:
+                    datos.pop(campo)
+                else:
+                    datos[campo] = valor
+                self._rechaza(datos, campo)
+
+    def test_exige_pago_completo_y_archivo_por_requisito_obligatorio(self):
+        for campo in ('numero_operacion_pago', 'fecha_pago', 'voucher', self.primer_campo):
+            with self.subTest(campo=campo):
+                datos = self._datos()
+                datos.pop(campo)
+                self._rechaza(datos, campo)
+
+    def test_rechaza_archivo_ajeno_duplicado_o_texto_en_lugar_de_archivo(self):
+        campo_ajeno = f'requisito_{self.gratuito.requisitos.first().pk}'
+        for campo, valor in (
+            (campo_ajeno, self._pdf()), (self.primer_campo, [self._pdf(), self._pdf()]),
+            (self.primer_campo, 'ruta/al/archivo.pdf'),
+        ):
+            with self.subTest(campo=campo):
+                datos = self._datos()
+                datos[campo] = valor
+                self._rechaza(datos, campo)
+
+    def test_rechaza_extensiones_mime_y_contenido_invalidos_antes_de_guardar(self):
+        casos = (
+            (self.campo_dni, self._pdf('documento.txt')),
+            (self.campo_dni, self._pdf('documento.exe')),
+            (self.primer_campo, self._imagen()),
+            (self.campo_dni, SimpleUploadedFile('falso.pdf', b'%PDF-1.7\nFalso', 'application/pdf')),
+            (self.campo_dni, SimpleUploadedFile('falso.pdf', b'%PDF-1.7', 'text/plain')),
+            (self.campo_dni, self._pdf(paginas=0)),
+            ('voucher', SimpleUploadedFile('falso.png', b'\x89PNG\r\n\x1a\nFalso', 'image/png')),
+        )
+        for campo, archivo in casos:
+            with self.subTest(campo=campo, archivo=archivo.name, mime=archivo.content_type):
+                datos = self._datos()
+                datos[campo] = archivo
+                self._rechaza(datos, campo)
+
+    def test_limite_de_15_mb_25_mb_para_silabos_y_10_mb_para_voucher(self):
+        for campo, limite in ((self.primer_campo, 15), (self.campo_silabos, 25), ('voucher', 10)):
+            with self.subTest(campo=campo):
+                datos = self._datos()
+                datos[campo] = SimpleUploadedFile('grande.pdf', b'%PDF-' + b'0' * (limite * 1024**2), 'application/pdf')
+                self._rechaza(datos, campo)
+        datos = self._datos()
+        datos[self.campo_silabos] = self._pdf('silabos.pdf', adjunto_bytes=16 * 1024**2)
+        respuesta = self.client.post(self.url, datos, **self.jwt)
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+
+    def test_revierte_base_archivos_y_correlativo_si_falla_el_segundo_evento(self):
+        crear_evento = TrazabilidadExpediente.objects.create
+
+        def falla_al_derivar(**datos):
+            if datos['etapa'] == 2:
+                raise IntegrityError('No se pudo guardar la derivación')
+            return crear_evento(**datos)
+
+        with mock.patch.object(TrazabilidadExpediente.objects, 'create', side_effect=falla_al_derivar):
+            with self.assertRaises(IntegrityError):
+                self.client.post(self.url, self._datos(), **self.jwt)
+
+        self._sin_registros_ni_archivos()
+        respuesta = self.client.post(self.url, self._datos(), **self.jwt)
+        self.assertEqual(respuesta.status_code, 201, respuesta.content)
+        self.assertTrue(respuesta.json()['numero_expediente'].endswith('-000001'))

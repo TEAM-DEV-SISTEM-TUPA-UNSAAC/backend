@@ -28,6 +28,7 @@ urlpatterns = [
     path('auth/logout/', auth_views.AuthLogoutView.as_view(), name='auth-logout'),
     # Expedientes del ciudadano
     path('mis-solicitudes/', solicitudes_views.MisSolicitudesView.as_view(), name='mis-solicitudes'),
+    path('solicitudes/', solicitudes_views.SolicitudVirtualView.as_view(), name='solicitud-crear'),
     path(
         'solicitudes/<str:numero_expediente>/',
         solicitudes_views.ExpedienteDetalleView.as_view(),
