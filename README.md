@@ -129,6 +129,21 @@ Para crear un usuario administrador:
 python manage.py createsuperuser
 ```
 
+## Expedientes ciudadanos
+
+Las rutas incluyen el prefijo `/api/v1/`.
+
+| Solicitud | Acceso y respuesta |
+| --- | --- |
+| `GET mis-solicitudes/` | JWT. Devuelve una página de expedientes del usuario, del más reciente al más antiguo. Admite `grupo=en_curso`, `grupo=historial` y `estado`. |
+| `GET solicitudes/{numero_expediente}/` | JWT del titular o de personal autorizado. En una consulta anónima se exige la `clave` del expediente. Incluye documentos, trazabilidad y días hábiles. |
+| `GET solicitudes/{numero_expediente}/documentos/{id}/` | Aplica el mismo acceso que el detalle. Usa `url_descarga` del documento y conserva el JWT o la clave de la consulta. |
+| `POST solicitudes/{numero_expediente}/subsanar/` | JWT del titular. Recibe un multipart con `documento_<id>` por archivo observado y `aclaracion_ciudadano` opcional. Devuelve el expediente actualizado. |
+
+Los estados aprobados y rechazados corresponden a `historial`. El listado incluye `fecha_resolucion` cuando está registrada. La subsanación exige un plazo vigente y admite PDF de hasta 15 MB, o de hasta 25 MB si el requisito es de sílabos. Para comprobantes admite PDF, JPG o PNG de hasta 10 MB.
+
+En almacenamiento S3 o servidores de archivos, mantén el prefijo `expedientes/` privado y usa el endpoint de descarga. Los documentos se descargan como adjuntos y conservan su nombre original.
+
 ## Pruebas
 
 ```bash

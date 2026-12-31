@@ -437,6 +437,11 @@ class Expediente(models.Model):
             return 2
         return 1
 
+    def etapa_segun_trazabilidad(self, ultimo_evento):
+        if ultimo_evento and ultimo_evento.estado_resultante == self.estado:
+            return max(self.etapa_actual, ultimo_evento.etapa)
+        return self.etapa_actual
+
     def __str__(self):
         return f'{self.numero_expediente} — {self.procedimiento.codigo} ({self.get_estado_display()})'
 
