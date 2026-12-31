@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from . import (
     admin_catalogo_views,
     admin_expedientes_views,
+    admin_reportes_views,
     auth_views,
     calificacion_views,
     identidad_views,
@@ -78,6 +79,22 @@ urlpatterns = [
         'admin/sedes/',
         admin_expedientes_views.AdminSedesListView.as_view(),
         name='admin-sedes-list',
+    ),
+    # Reportes/KPIs, Bitácora de Auditoría y Exportación CSV (Backoffice)
+    path(
+        'admin/reportes/',
+        admin_reportes_views.AdminReportesView.as_view(),
+        name='admin-reportes',
+    ),
+    path(
+        'admin/reportes/exportar-csv/',
+        admin_reportes_views.AdminReportesExportarCsvView.as_view(),
+        name='admin-reportes-exportar-csv',
+    ),
+    path(
+        'admin/auditoria/',
+        admin_reportes_views.AdminAuditoriaListView.as_view(),
+        name='admin-auditoria-list',
     ),
     # Calificación documental, dictamen y descarga ZIP (Backoffice)
     path(
