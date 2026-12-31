@@ -7,6 +7,7 @@ from .models import (
     DocumentoAdjunto,
     Expediente,
     Feriado,
+    PerfilUsuario,
     Procedimiento,
     Requisito,
     Sede,
@@ -410,3 +411,39 @@ class TrazabilidadExpedienteAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('expediente', 'usuario')
+
+
+@admin.register(PerfilUsuario)
+class PerfilUsuarioAdmin(admin.ModelAdmin):
+    list_display = (
+        'numero_documento',
+        'tipo_documento',
+        'nombre_completo_col',
+        'email_col',
+        'rol',
+        'unidad_responsable',
+        'telefono',
+    )
+    list_filter = ('rol', 'tipo_documento', 'unidad_responsable')
+    search_fields = (
+        'numero_documento',
+        'user__username',
+        'user__email',
+        'user__first_name',
+        'user__last_name',
+        'telefono',
+    )
+    autocomplete_fields = ('unidad_responsable',)
+    readonly_fields = ('creado_en', 'actualizado_en')
+    ordering = ('rol', 'numero_documento')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user', 'unidad_responsable')
+
+    @admin.display(description='Nombre completo', ordering='user__last_name')
+    def nombre_completo_col(self, obj):
+        return obj.nombre_completo
+
+    @admin.display(description='Correo', ordering='user__email')
+    def email_col(self, obj):
+        return obj.user.email

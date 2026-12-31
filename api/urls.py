@@ -1,11 +1,56 @@
 from django.urls import path
+from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import views
+from . import auth_views, identidad_views, solicitudes_views, views
 
 app_name = 'api'
 
 urlpatterns = [
     path('health/', views.health_check, name='health-check'),
+    # Autenticación Dual JWT
+    path(
+        'auth/ciudadano/registro/',
+        auth_views.RegistroCiudadanoView.as_view(),
+        name='auth-ciudadano-registro',
+    ),
+    path(
+        'auth/ciudadano/login/',
+        auth_views.LoginCiudadanoView.as_view(),
+        name='auth-ciudadano-login',
+    ),
+    path(
+        'auth/personal/login/',
+        auth_views.LoginPersonalView.as_view(),
+        name='auth-personal-login',
+    ),
+    path('auth/refresh/', TokenRefreshView.as_view(), name='auth-refresh'),
+    path('auth/me/', auth_views.AuthMeView.as_view(), name='auth-me'),
+    path('auth/logout/', auth_views.AuthLogoutView.as_view(), name='auth-logout'),
+    path('identidad/reniec/<str:dni>/', identidad_views.ReniecSimuladoView.as_view(), name='reniec-simulado'),
+    # Expedientes del ciudadano
+    path(
+        'solicitudes/consulta-rapida/',
+        solicitudes_views.ConsultaRapidaView.as_view(),
+        name='expediente-consulta-rapida',
+    ),
+    path('mis-solicitudes/', solicitudes_views.MisSolicitudesView.as_view(), name='mis-solicitudes'),
+    path('solicitudes/', solicitudes_views.SolicitudVirtualView.as_view(), name='solicitud-crear'),
+    path(
+        'solicitudes/<str:numero_expediente>/',
+        solicitudes_views.ExpedienteDetalleView.as_view(),
+        name='expediente-detalle',
+    ),
+    path(
+        'solicitudes/<str:numero_expediente>/documentos/<int:documento_id>/',
+        solicitudes_views.ExpedienteDocumentoView.as_view(),
+        name='expediente-documento',
+    ),
+    path(
+        'solicitudes/<str:numero_expediente>/subsanar/',
+        solicitudes_views.SubsanarExpedienteView.as_view(),
+        name='expediente-subsanar',
+    ),
+    # Catálogo público TUPA
     path(
         'catalogo/procedimientos/',
         views.ProcedimientoListView.as_view(),

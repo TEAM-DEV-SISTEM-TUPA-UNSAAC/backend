@@ -437,6 +437,11 @@ class Expediente(models.Model):
             return 2
         return 1
 
+    def etapa_segun_trazabilidad(self, ultimo_evento):
+        if ultimo_evento and ultimo_evento.estado_resultante == self.estado:
+            return max(self.etapa_actual, ultimo_evento.etapa)
+        return self.etapa_actual
+
     def __str__(self):
         return f'{self.numero_expediente} — {self.procedimiento.codigo} ({self.get_estado_display()})'
 
@@ -572,3 +577,71 @@ class TrazabilidadExpediente(models.Model):
 
     def __str__(self):
         return f'{self.expediente.numero_expediente} [Etapa {self.etapa}] {self.titulo}'
+
+
+class PerfilUsuario(models.Model):
+    class RolUsuario(models.TextChoices):
+        CIUDADANO = 'CIUDADANO', 'Ciudadano / Estudiante'
+        OPERADOR = 'OPERADOR', 'Operador de Mesa de Partes'
+        EVALUADOR = 'EVALUADOR', 'Evaluador / Especialista'
+        ADMIN = 'ADMIN', 'Administrador del Sistema'
+
+    class TipoDocumento(models.TextChoices):
+        DNI = 'DNI', 'Documento Nacional de Identidad (DNI)'
+        CE = 'CE', 'Carné de Extranjería (CE)'
+        PASAPORTE = 'PASAPORTE', 'Pasaporte'
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='perfil',
+    )
+    rol = models.CharField(
+        max_length=20,
+        choices=RolUsuario.choices,
+        default=RolUsuario.CIUDADANO,
+        db_index=True,
+    )
+    tipo_documento = models.CharField(
+        max_length=15,
+        choices=TipoDocumento.choices,
+        default=TipoDocumento.DNI,
+    )
+    numero_documento = models.CharField(max_length=20, unique=True, db_index=True)
+    telefono = models.CharField(max_length=20, blank=True)
+    unidad_responsable = models.ForeignKey(
+        UnidadResponsable,
+        on_delete=models.SET_NULL,
+        related_name='personal_asignado',
+        null=True,
+        blank=True,
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['rol', 'numero_documento']
+        verbose_name = 'Perfil de Usuario'
+        verbose_name_plural = 'Perfiles de Usuario'
+        indexes = [
+            models.Index(
+                fields=['tipo_documento', 'numero_documento'],
+                name='idx_perfil_tipo_num_doc',
+            ),
+        ]
+
+    @property
+    def es_personal_administrativo(self) -> bool:
+        return self.rol in (
+            self.RolUsuario.OPERADOR,
+            self.RolUsuario.EVALUADOR,
+            self.RolUsuario.ADMIN,
+        )
+
+    @property
+    def nombre_completo(self) -> str:
+        full_name = self.user.get_full_name().strip()
+        return full_name or self.user.username
+
+    def __str__(self):
+        return f'{self.nombre_completo} ({self.get_rol_display()} · {self.numero_documento})'
