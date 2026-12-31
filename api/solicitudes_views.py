@@ -1,8 +1,6 @@
-import logging
 import re
 from uuid import uuid4
 
-from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -17,18 +15,18 @@ from rest_framework.throttling import SimpleRateThrottle
 from .models import DocumentoAdjunto, Expediente, Feriado, TrazabilidadExpediente
 from .pagination import StandardResultsSetPagination
 from .permissions import ConsultaAnonimaPorClave, IsOwnerExpediente, IsSolicitanteExpediente
-from .solicitudes_archivos import respuesta_documento, validar_archivo_subsanacion
+from .solicitudes_archivos import guardar_adjuntos_atomicamente, respuesta_documento, validar_archivo_subsanacion
 from .solicitudes_serializers import (
     ConsultaRapidaCredencialesSerializer,
     ConsultaRapidaSeguimientoSerializer,
     ExpedienteDetalleSerializer,
     ExpedienteResumenSerializer,
     FiltrosMisSolicitudesSerializer,
+    SolicitudVirtualSerializer,
     SubsanacionSerializer,
     normalizar_credencial_expediente,
 )
 
-logger = logging.getLogger(__name__)
 EstadoExpediente = Expediente.EstadoExpediente
 EstadoDocumento = DocumentoAdjunto.EstadoCalificacion
 ESTADOS_HISTORIAL = (EstadoExpediente.APROBADO, EstadoExpediente.RECHAZADO)
@@ -39,6 +37,24 @@ def _detalle_queryset():
     return Expediente.objects.select_related('procedimiento', 'unidad_actual').prefetch_related(
         'documentos', 'trazabilidad',
     )
+
+
+class SolicitudVirtualView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+    serializer_class = SolicitudVirtualSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        expediente = serializer.save()
+        detalle = _detalle_queryset().get(pk=expediente.pk)
+        respuesta = Response(
+            ExpedienteDetalleSerializer(detalle, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
+        add_never_cache_headers(respuesta)
+        return respuesta
 
 
 class MisSolicitudesView(generics.ListAPIView):
@@ -175,19 +191,9 @@ class SubsanarExpedienteView(generics.GenericAPIView):
     lookup_field = 'numero_expediente'
 
     def post(self, request, *args, **kwargs):
-        archivos_guardados = []
-        try:
-            with transaction.atomic():
-                expediente = self.get_object()
-                self._subsanar(expediente, request, archivos_guardados)
-        except Exception:
-            # El almacenamiento de archivos no participa en la transacción SQL.
-            for storage, nombre in archivos_guardados:
-                try:
-                    storage.delete(nombre)
-                except Exception:
-                    logger.exception('No se pudo retirar un adjunto nuevo tras revertir la subsanación.')
-            raise
+        with guardar_adjuntos_atomicamente() as archivos_guardados:
+            expediente = self.get_object()
+            self._subsanar(expediente, request, archivos_guardados)
 
         detalle = _detalle_queryset().get(pk=expediente.pk)
         respuesta = Response(ExpedienteDetalleSerializer(detalle, context=self.get_serializer_context()).data)
