@@ -1,7 +1,16 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import auth_views, identidad_views, solicitudes_views, views
+from . import (
+    admin_catalogo_views,
+    admin_expedientes_views,
+    admin_reportes_views,
+    auth_views,
+    calificacion_views,
+    identidad_views,
+    solicitudes_views,
+    views,
+)
 
 app_name = 'api'
 
@@ -50,6 +59,69 @@ urlpatterns = [
         solicitudes_views.SubsanarExpedienteView.as_view(),
         name='expediente-subsanar',
     ),
+    # Panel Administrativo (Operativo, Alertas y Ventanilla Presencial)
+    path(
+        'admin/expedientes/',
+        admin_expedientes_views.AdminExpedientesListView.as_view(),
+        name='admin-expedientes-list',
+    ),
+    path(
+        'admin/expedientes/presencial/',
+        admin_expedientes_views.AdminRegistroPresencialView.as_view(),
+        name='admin-expediente-presencial',
+    ),
+    path(
+        'admin/alertas-criticas/',
+        admin_expedientes_views.AdminAlertasCriticasView.as_view(),
+        name='admin-alertas-criticas',
+    ),
+    path(
+        'admin/sedes/',
+        admin_expedientes_views.AdminSedesListView.as_view(),
+        name='admin-sedes-list',
+    ),
+    # Reportes/KPIs, Bitácora de Auditoría y Exportación CSV (Backoffice)
+    path(
+        'admin/reportes/',
+        admin_reportes_views.AdminReportesView.as_view(),
+        name='admin-reportes',
+    ),
+    path(
+        'admin/reportes/exportar-csv/',
+        admin_reportes_views.AdminReportesExportarCsvView.as_view(),
+        name='admin-reportes-exportar-csv',
+    ),
+    path(
+        'admin/auditoria/',
+        admin_reportes_views.AdminAuditoriaListView.as_view(),
+        name='admin-auditoria-list',
+    ),
+    # Calificación documental, dictamen y descarga ZIP (Backoffice)
+    path(
+        'admin/expedientes/<str:numero_expediente>/documentos/<int:documento_id>/calificar/',
+        calificacion_views.CalificarDocumentoView.as_view(),
+        name='admin-expediente-documento-calificar',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/marcar-conformes/',
+        calificacion_views.MarcarConformesView.as_view(),
+        name='admin-expediente-marcar-conformes',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/restablecer-calificacion/',
+        calificacion_views.RestablecerCalificacionView.as_view(),
+        name='admin-expediente-restablecer-calificacion',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/dictamen/',
+        calificacion_views.EmitirDictamenView.as_view(),
+        name='admin-expediente-dictamen',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/descargar-zip/',
+        calificacion_views.DescargarExpedienteZipView.as_view(),
+        name='admin-expediente-descargar-zip',
+    ),
     # Catálogo público TUPA
     path(
         'catalogo/procedimientos/',
@@ -63,4 +135,25 @@ urlpatterns = [
     ),
     path('catalogo/kpis/', views.catalogo_kpis, name='catalogo-kpis'),
     path('catalogo/filtros/', views.catalogo_filtros, name='catalogo-filtros'),
+    # Catálogo administrativo TUPA (CRUD normativo)
+    path(
+        'admin/catalogo/procedimientos/',
+        admin_catalogo_views.AdminProcedimientoListCreateView.as_view(),
+        name='admin-catalogo-procedimiento-list',
+    ),
+    path(
+        'admin/catalogo/procedimientos/<str:codigo>/',
+        admin_catalogo_views.AdminProcedimientoDetailView.as_view(),
+        name='admin-catalogo-procedimiento-detail',
+    ),
+    path(
+        'admin/catalogo/procedimientos/<str:codigo>/requisitos/',
+        admin_catalogo_views.AdminProcedimientoRequisitosView.as_view(),
+        name='admin-catalogo-requisito-list',
+    ),
+    path(
+        'admin/catalogo/requisitos/<int:requisito_id>/',
+        admin_catalogo_views.AdminRequisitoDetailView.as_view(),
+        name='admin-catalogo-requisito-detail',
+    ),
 ]
