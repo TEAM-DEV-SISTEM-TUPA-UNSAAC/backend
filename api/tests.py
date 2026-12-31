@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
+import zipfile
 
 from PIL import Image
 from pypdf import PdfWriter
@@ -1885,3 +1886,547 @@ class SolicitudVirtualAPITest(TestCase):
         respuesta = self.client.post(self.url, self._datos(), **self.jwt)
         self.assertEqual(respuesta.status_code, 201, respuesta.content)
         self.assertTrue(respuesta.json()['numero_expediente'].endswith('-000001'))
+
+
+class CalificacionDictamenZipAPITest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.ciudadano = User.objects.create_user(username='calif-ciudadano')
+        cls.operador = User.objects.create_user(username='calif-operador')
+        cls.evaluador = User.objects.create_user(username='calif-evaluador')
+        cls.admin = User.objects.create_user(username='calif-admin')
+        PerfilUsuario.objects.create(
+            user=cls.ciudadano,
+            rol=PerfilUsuario.RolUsuario.CIUDADANO,
+            numero_documento='73000001',
+        )
+        PerfilUsuario.objects.create(
+            user=cls.operador,
+            rol=PerfilUsuario.RolUsuario.OPERADOR,
+            numero_documento='73000002',
+        )
+        PerfilUsuario.objects.create(
+            user=cls.evaluador,
+            rol=PerfilUsuario.RolUsuario.EVALUADOR,
+            numero_documento='73000003',
+        )
+        PerfilUsuario.objects.create(
+            user=cls.admin,
+            rol=PerfilUsuario.RolUsuario.ADMIN,
+            numero_documento='73000004',
+        )
+        cls.categoria = Categoria.objects.create(
+            nombre='Admisión calificación',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+        )
+        cls.unidad = UnidadResponsable.objects.create(
+            nombre='Dirección de Admisión',
+            sigla='DA',
+        )
+        cls.procedimiento = Procedimiento.objects.create(
+            codigo='PA5100CAL1',
+            categoria=cls.categoria,
+            unidad_responsable=cls.unidad,
+            denominacion='Traslado Externo de Prueba',
+            monto_principal=Decimal('120.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=5,
+            canal_virtual=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+        cls.req_solicitud = Requisito.objects.create(
+            procedimiento=cls.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Rector.',
+        )
+
+    def setUp(self):
+        self._media_tmp = TemporaryDirectory()
+        self.addCleanup(self._media_tmp.cleanup)
+        self._override = override_settings(MEDIA_ROOT=self._media_tmp.name)
+        self._override.enable()
+        self.addCleanup(self._override.disable)
+
+        self.expediente = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='73000001',
+            nombre_administrado='Ciudadano Calificación',
+            correo_administrado='ciudadano@unsaac.edu.pe',
+            monto_pagado=Decimal('120.00'),
+            estado=Expediente.EstadoExpediente.EN_CALIFICACION,
+            total_folios=3,
+        )
+        TrazabilidadExpediente.objects.create(
+            expediente=self.expediente,
+            etapa=1,
+            estado_resultante=Expediente.EstadoExpediente.REGISTRADO,
+            titulo='Registro y Recepción Digital',
+            usuario=self.ciudadano,
+        )
+        TrazabilidadExpediente.objects.create(
+            expediente=self.expediente,
+            etapa=2,
+            estado_resultante=Expediente.EstadoExpediente.EN_CALIFICACION,
+            titulo='En Calificación',
+        )
+
+        self.pdf_bytes = self._crear_pdf_bytes(paginas=2)
+        self.png_bytes = self._crear_png_bytes()
+
+        self.doc_req = DocumentoAdjunto.objects.create(
+            expediente=self.expediente,
+            requisito=self.req_solicitud,
+            tipo_adjunto=DocumentoAdjunto.TipoAdjunto.REQUISITO,
+            archivo=SimpleUploadedFile('solicitud_traslado.pdf', self.pdf_bytes, 'application/pdf'),
+            nombre_original='Solicitud Traslado.pdf',
+            tamano_bytes=len(self.pdf_bytes),
+            folio_inicio=1,
+            folio_fin=2,
+        )
+        self.doc_voucher = DocumentoAdjunto.objects.create(
+            expediente=self.expediente,
+            tipo_adjunto=DocumentoAdjunto.TipoAdjunto.VOUCHER,
+            archivo=SimpleUploadedFile('voucher_pago.png', self.png_bytes, 'image/png'),
+            nombre_original='Voucher Pago.png',
+            tamano_bytes=len(self.png_bytes),
+            folio_inicio=3,
+            folio_fin=3,
+        )
+
+    @staticmethod
+    def _crear_pdf_bytes(paginas=1):
+        salida = BytesIO()
+        escritor = PdfWriter()
+        for _ in range(paginas):
+            escritor.add_blank_page(width=200, height=200)
+        escritor.write(salida)
+        return salida.getvalue()
+
+    @staticmethod
+    def _crear_png_bytes():
+        salida = BytesIO()
+        Image.new('RGB', (4, 4), color='navy').save(salida, format='PNG')
+        return salida.getvalue()
+
+    def _auth(self, user):
+        return {'HTTP_AUTHORIZATION': f'Bearer {AccessToken.for_user(user)}'}
+
+    def _url_calificar(self, expediente=None, documento=None):
+        exp = expediente or self.expediente
+        doc = documento or self.doc_req
+        return reverse(
+            'api:admin-expediente-documento-calificar',
+            args=[exp.numero_expediente, doc.pk],
+        )
+
+    def _url_marcar(self, expediente=None):
+        exp = expediente or self.expediente
+        return reverse('api:admin-expediente-marcar-conformes', args=[exp.numero_expediente])
+
+    def _url_restablecer(self, expediente=None):
+        exp = expediente or self.expediente
+        return reverse('api:admin-expediente-restablecer-calificacion', args=[exp.numero_expediente])
+
+    def _url_dictamen(self, expediente=None):
+        exp = expediente or self.expediente
+        return reverse('api:admin-expediente-dictamen', args=[exp.numero_expediente])
+
+    def _url_zip(self, expediente=None):
+        exp = expediente or self.expediente
+        return reverse('api:admin-expediente-descargar-zip', args=[exp.numero_expediente])
+
+    def test_aislamiento_rbac_en_endpoints_de_calificacion_y_zip(self):
+        # Anónimo → 401
+        self.assertEqual(
+            self.client.patch(
+                self._url_calificar(),
+                {'estado_calificacion': 'CONFORME'},
+                content_type='application/json',
+            ).status_code,
+            401,
+        )
+        self.assertEqual(self.client.post(self._url_marcar()).status_code, 401)
+        self.assertEqual(self.client.post(self._url_restablecer()).status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                self._url_dictamen(),
+                {'accion': 'APROBAR'},
+                content_type='application/json',
+            ).status_code,
+            401,
+        )
+        self.assertEqual(self.client.get(self._url_zip()).status_code, 401)
+
+        # Ciudadano (titular del expediente) → 403 en todos los endpoints admin
+        auth_ciu = self._auth(self.ciudadano)
+        self.assertEqual(
+            self.client.patch(
+                self._url_calificar(),
+                {'estado_calificacion': 'CONFORME'},
+                content_type='application/json',
+                **auth_ciu,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.post(self._url_marcar(), **auth_ciu).status_code, 403)
+        self.assertEqual(self.client.post(self._url_restablecer(), **auth_ciu).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                self._url_dictamen(),
+                {'accion': 'APROBAR'},
+                content_type='application/json',
+                **auth_ciu,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get(self._url_zip(), **auth_ciu).status_code, 403)
+
+        # Personal administrativo (OPERADOR, EVALUADOR, ADMIN) tiene acceso
+        for user in (self.operador, self.evaluador, self.admin):
+            with self.subTest(rol=user.username):
+                res = self.client.patch(
+                    self._url_calificar(),
+                    {'estado_calificacion': 'CONFORME'},
+                    content_type='application/json',
+                    **self._auth(user),
+                )
+                self.assertEqual(res.status_code, 200, res.content)
+
+    def test_calificacion_individual_y_masiva_y_restablecimiento(self):
+        auth = self._auth(self.evaluador)
+
+        # OBSERVADO y NO_CUMPLE exigen observacion_evaluador
+        for estado in ('OBSERVADO', 'NO_CUMPLE'):
+            res_err = self.client.patch(
+                self._url_calificar(),
+                {'estado_calificacion': estado, 'observacion_evaluador': '   '},
+                content_type='application/json',
+                **auth,
+            )
+            self.assertEqual(res_err.status_code, 400)
+            self.assertIn('observacion_evaluador', res_err.json())
+
+        # Observar documento con motivo técnico válido
+        res_obs = self.client.patch(
+            self._url_calificar(),
+            {
+                'estado_calificacion': 'OBSERVADO',
+                'observacion_evaluador': 'Firma ilegible en el folio 2.',
+            },
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_obs.status_code, 200, res_obs.content)
+        self.assertIn('no-store', res_obs['Cache-Control'])
+        self.assertEqual(res_obs.json()['estado_calificacion'], 'OBSERVADO')
+        self.assertEqual(res_obs.json()['observacion_evaluador'], 'Firma ilegible en el folio 2.')
+
+        # Pasar a CONFORME limpia automáticamente observacion_evaluador
+        res_conf = self.client.patch(
+            self._url_calificar(),
+            {
+                'estado_calificacion': 'CONFORME',
+                'observacion_evaluador': 'Texto residual que debe limpiarse',
+            },
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_conf.status_code, 200)
+        self.assertEqual(res_conf.json()['estado_calificacion'], 'CONFORME')
+        self.assertEqual(res_conf.json()['observacion_evaluador'], '')
+
+        # Documento de otro expediente devuelve 404
+        otro_exp = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='73000001',
+            nombre_administrado='Otro Expediente',
+        )
+        self.assertEqual(
+            self.client.patch(
+                self._url_calificar(expediente=otro_exp, documento=self.doc_req),
+                {'estado_calificacion': 'CONFORME'},
+                content_type='application/json',
+                **auth,
+            ).status_code,
+            404,
+        )
+
+        # Marcar todos conformes en bloque limpia observaciones y registra trazabilidad
+        self.client.patch(
+            self._url_calificar(documento=self.doc_voucher),
+            {'estado_calificacion': 'OBSERVADO', 'observacion_evaluador': 'Número borroso.'},
+            content_type='application/json',
+            **auth,
+        )
+        traza_antes = self.expediente.trazabilidad.count()
+        res_bloque = self.client.post(self._url_marcar(), **auth)
+        self.assertEqual(res_bloque.status_code, 200, res_bloque.content)
+        detalle = res_bloque.json()
+        self.assertTrue(
+            all(
+                doc['estado_calificacion'] == 'CONFORME' and doc['observacion_evaluador'] == ''
+                for doc in detalle['documentos']
+            )
+        )
+        self.assertTrue(detalle['voucher_verificado'])
+        self.assertEqual(self.expediente.trazabilidad.count(), traza_antes + 1)
+
+        # Restablecer calificación vuelve todos los documentos a PENDIENTE
+        res_reset = self.client.post(self._url_restablecer(), **auth)
+        self.assertEqual(res_reset.status_code, 200, res_reset.content)
+        detalle_reset = res_reset.json()
+        self.assertTrue(
+            all(
+                doc['estado_calificacion'] == 'PENDIENTE' and doc['observacion_evaluador'] == ''
+                for doc in detalle_reset['documentos']
+            )
+        )
+        self.assertFalse(detalle_reset['voucher_verificado'])
+
+    def test_dictamen_observar_calcula_48h_habiles_y_habilita_subsanacion(self):
+        auth_eval = self._auth(self.evaluador)
+        auth_ciu = self._auth(self.ciudadano)
+
+        # No permite OBSERVAR si no existe al menos 1 documento OBSERVADO
+        res_sin_obs = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'OBSERVAR'},
+            content_type='application/json',
+            **auth_eval,
+        )
+        self.assertEqual(res_sin_obs.status_code, 400)
+        self.assertIn('documentos', res_sin_obs.json())
+
+        # Observar 1 documento y emitir dictamen OBSERVAR
+        self.client.patch(
+            self._url_calificar(documento=self.doc_req),
+            {'estado_calificacion': 'OBSERVADO', 'observacion_evaluador': 'Falta firma del decano.'},
+            content_type='application/json',
+            **auth_eval,
+        )
+        # Feriado el lunes siguiente para comprobar cálculo de 48h hábiles
+        viernes = datetime(2026, 12, 4, 15, 30, tzinfo=dt_timezone.utc)
+        Feriado.objects.create(fecha=date(2026, 12, 7), descripcion='Feriado prueba')
+        esperado_limite = calcular_plazo_subsanacion(viernes, horas_habiles=48)
+
+        with mock.patch('api.calificacion_views.timezone.now', return_value=viernes):
+            res_obs = self.client.post(
+                self._url_dictamen(),
+                {'accion': 'OBSERVAR', 'comentario': 'Subsanar documento observado en 48h.'},
+                content_type='application/json',
+                **auth_eval,
+            )
+        self.assertEqual(res_obs.status_code, 200, res_obs.content)
+        datos = res_obs.json()
+        self.assertEqual(datos['estado'], 'OBSERVADO')
+        self.assertTrue(datos['requiere_subsanacion'])
+        self.assertEqual(datos['dictamen_tecnico'], 'Subsanar documento observado en 48h.')
+
+        self.expediente.refresh_from_db()
+        self.assertEqual(self.expediente.fecha_limite_subsanacion, esperado_limite)
+        self.assertEqual(
+            timezone.localtime(self.expediente.fecha_limite_subsanacion).date(),
+            date(2026, 12, 9),
+        )
+
+        # Con fecha real vigente (ahora), habilitar subsanación inmediata del ciudadano
+        self.expediente.estado = Expediente.EstadoExpediente.EN_CALIFICACION
+        self.expediente.fecha_limite_subsanacion = None
+        self.expediente.save(update_fields=('estado', 'fecha_limite_subsanacion'))
+
+        res_obs_ahora = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'OBSERVAR'},
+            content_type='application/json',
+            **auth_eval,
+        )
+        self.assertEqual(res_obs_ahora.status_code, 200)
+
+        url_subsanar = reverse('api:expediente-subsanar', args=[self.expediente.numero_expediente])
+        res_sub = self.client.post(
+            url_subsanar,
+            {
+                f'documento_{self.doc_req.pk}': SimpleUploadedFile(
+                    'corregido.pdf',
+                    self._crear_pdf_bytes(paginas=1),
+                    'application/pdf',
+                ),
+                'aclaracion_ciudadano': 'Adjunto documento firmado.',
+            },
+            **auth_ciu,
+        )
+        self.assertEqual(res_sub.status_code, 200, res_sub.content)
+        self.assertEqual(res_sub.json()['estado'], 'SUBSANADO')
+
+    def test_dictamen_aprobar_bloquea_con_documentos_no_conformes_y_finaliza_en_etapa_5(self):
+        auth = self._auth(self.evaluador)
+
+        # Pendientes bloquean aprobación
+        res_pend = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'APROBAR'},
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_pend.status_code, 400)
+        self.assertIn('documentos', res_pend.json())
+
+        # Documento OBSERVADO o NO_CUMPLE bloquea aprobación
+        self.client.patch(
+            self._url_calificar(documento=self.doc_req),
+            {'estado_calificacion': 'OBSERVADO', 'observacion_evaluador': 'Incompleto.'},
+            content_type='application/json',
+            **auth,
+        )
+        self.client.patch(
+            self._url_calificar(documento=self.doc_voucher),
+            {'estado_calificacion': 'NO_CUMPLE', 'observacion_evaluador': 'Monto insuficiente.'},
+            content_type='application/json',
+            **auth,
+        )
+        res_obs_block = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'APROBAR'},
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_obs_block.status_code, 400)
+
+        # Marcar todos conformes y aprobar
+        self.expediente.fecha_limite_subsanacion = timezone.now() + timedelta(hours=24)
+        self.expediente.save(update_fields=('fecha_limite_subsanacion',))
+        self.assertEqual(self.client.post(self._url_marcar(), **auth).status_code, 200)
+
+        res_ok = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'APROBAR', 'comentario': 'Cumple todos los requisitos del TUPA.'},
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_ok.status_code, 200, res_ok.content)
+        detalle = res_ok.json()
+        self.assertEqual(detalle['estado'], 'APROBADO')
+        self.assertEqual(detalle['etapa_actual'], 5)
+        self.assertIsNotNone(detalle['fecha_resolucion'])
+        self.assertIsNone(detalle['fecha_limite_subsanacion'])
+        self.assertEqual(detalle['dictamen_tecnico'], 'Cumple todos los requisitos del TUPA.')
+        self.assertEqual(detalle['trazabilidad'][-1]['etapa'], 5)
+        self.assertEqual(detalle['trazabilidad'][-1]['estado_resultante'], 'APROBADO')
+
+        # Expediente finalizado bloquea cualquier cambio posterior
+        self.assertEqual(
+            self.client.patch(
+                self._url_calificar(),
+                {'estado_calificacion': 'PENDIENTE'},
+                content_type='application/json',
+                **auth,
+            ).status_code,
+            400,
+        )
+        self.assertEqual(self.client.post(self._url_marcar(), **auth).status_code, 400)
+        self.assertEqual(self.client.post(self._url_restablecer(), **auth).status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                self._url_dictamen(),
+                {'accion': 'RECHAZAR', 'comentario': 'Intento posterior'},
+                content_type='application/json',
+                **auth,
+            ).status_code,
+            400,
+        )
+
+    def test_dictamen_rechazar_exige_comentario_y_registra_etapa_5(self):
+        auth = self._auth(self.evaluador)
+
+        res_sin_com = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'RECHAZAR', 'comentario': '   '},
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_sin_com.status_code, 400)
+        self.assertIn('comentario', res_sin_com.json())
+
+        res_ok = self.client.post(
+            self._url_dictamen(),
+            {'accion': 'RECHAZAR', 'comentario': 'No acredita mínimo de 72 créditos aprobados.'},
+            content_type='application/json',
+            **auth,
+        )
+        self.assertEqual(res_ok.status_code, 200, res_ok.content)
+        detalle = res_ok.json()
+        self.assertEqual(detalle['estado'], 'RECHAZADO')
+        self.assertEqual(detalle['etapa_actual'], 5)
+        self.assertIsNotNone(detalle['fecha_resolucion'])
+        self.assertIsNone(detalle['fecha_limite_subsanacion'])
+        self.assertEqual(
+            detalle['dictamen_tecnico'],
+            'No acredita mínimo de 72 créditos aprobados.',
+        )
+        self.assertEqual(detalle['trazabilidad'][-1]['etapa'], 5)
+        self.assertEqual(detalle['trazabilidad'][-1]['estado_resultante'], 'RECHAZADO')
+
+        # Bloquea modificaciones tras rechazo
+        self.assertEqual(
+            self.client.patch(
+                self._url_calificar(),
+                {'estado_calificacion': 'CONFORME'},
+                content_type='application/json',
+                **auth,
+            ).status_code,
+            400,
+        )
+
+    def test_descargar_zip_foliado_aislado_por_expediente(self):
+        auth = self._auth(self.operador)
+
+        # Crear otro expediente con otro documento para verificar aislamiento
+        otro_exp = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='73000001',
+            nombre_administrado='Expediente Ajeno',
+        )
+        DocumentoAdjunto.objects.create(
+            expediente=otro_exp,
+            tipo_adjunto=DocumentoAdjunto.TipoAdjunto.ANEXO,
+            archivo=SimpleUploadedFile('secreto_ajeno.pdf', b'%PDF-1.4\najeno', 'application/pdf'),
+            nombre_original='Secreto Ajeno.pdf',
+            tamano_bytes=14,
+            folio_inicio=1,
+            folio_fin=1,
+        )
+
+        res = self.client.get(self._url_zip(), **auth)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Type'], 'application/zip')
+        self.assertIn('attachment;', res['Content-Disposition'])
+        self.assertIn(f'{self.expediente.numero_expediente}_foliado.zip', res['Content-Disposition'])
+        self.assertIn('no-store', res['Cache-Control'])
+
+        contenido = b''.join(res.streaming_content)
+        with zipfile.ZipFile(BytesIO(contenido), 'r') as zf:
+            nombres = zf.namelist()
+            self.assertEqual(
+                nombres,
+                [
+                    '01_folios_1-2_solicitud_traslado.pdf',
+                    '02_folio_3_voucher_pago.png',
+                ],
+            )
+            self.assertEqual(zf.read(nombres[0]), self.pdf_bytes)
+            self.assertEqual(zf.read(nombres[1]), self.png_bytes)
+
+        # Expediente sin documentos adjuntos devuelve 404
+        exp_vacio = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='73000001',
+            nombre_administrado='Expediente Sin Adjuntos',
+        )
+        res_vacio = self.client.get(self._url_zip(expediente=exp_vacio), **auth)
+        self.assertEqual(res_vacio.status_code, 404)
+
