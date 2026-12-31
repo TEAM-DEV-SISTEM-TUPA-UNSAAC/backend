@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import auth_views, identidad_views, solicitudes_views, views
+from . import admin_expedientes_views, auth_views, identidad_views, solicitudes_views, views
 
 app_name = 'api'
 
@@ -49,6 +49,27 @@ urlpatterns = [
         'solicitudes/<str:numero_expediente>/subsanar/',
         solicitudes_views.SubsanarExpedienteView.as_view(),
         name='expediente-subsanar',
+    ),
+    # Panel Administrativo (Operativo, Alertas y Ventanilla Presencial)
+    path(
+        'admin/expedientes/',
+        admin_expedientes_views.AdminExpedientesListView.as_view(),
+        name='admin-expedientes-list',
+    ),
+    path(
+        'admin/expedientes/presencial/',
+        admin_expedientes_views.AdminRegistroPresencialView.as_view(),
+        name='admin-expediente-presencial',
+    ),
+    path(
+        'admin/alertas-criticas/',
+        admin_expedientes_views.AdminAlertasCriticasView.as_view(),
+        name='admin-alertas-criticas',
+    ),
+    path(
+        'admin/sedes/',
+        admin_expedientes_views.AdminSedesListView.as_view(),
+        name='admin-sedes-list',
     ),
     # Catálogo público TUPA
     path(
