@@ -1,0 +1,160 @@
+# TUPA UNSAAC - Backend
+
+API REST del Portal TUPA de la UNSAAC, construida con Django, Django REST Framework y PostgreSQL/SQLite.
+
+## Requisitos
+
+- Python 3.12 o superior
+- pip
+- Docker y Docker Compose (opcional, para ejecución contenerizada)
+
+## Estructura del proyecto
+
+```text
+backend/
+├── api/                  # App principal: modelos, admin, vistas, paginación y migraciones
+├── config/               # Configuración Django: settings, urls, wsgi/asgi y carga de entorno
+├── manage.py
+├── requirements.txt      # Dependencias Python fijadas por versión
+├── .env.example          # Plantilla de variables de entorno
+├── Dockerfile
+└── docker-compose.yml
+```
+
+## Instalación local
+
+```bash
+cd backend
+
+python -m venv .venv
+
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+# Linux / macOS
+source .venv/bin/activate
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+## Variables de entorno
+
+Copia la plantilla y ajusta los valores locales:
+
+```bash
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# Linux / macOS
+cp .env.example .env
+```
+
+El archivo `.env` es local y no se versiona. Variables principales:
+
+| Variable | Descripción | Valor por defecto |
+| --- | --- | --- |
+| `DJANGO_DEBUG` | Modo depuración | `True` |
+| `DJANGO_SECRET_KEY` | Clave secreta de Django | Fallback solo para desarrollo |
+| `DJANGO_ALLOWED_HOSTS` | Hosts permitidos, separados por coma | `localhost,127.0.0.1` |
+| `DATABASE_URL` | URL de conexión de base de datos | Vacío (usa SQLite) |
+| `DB_ENGINE` | Motor de BD cuando no se usa `DATABASE_URL` | Vacío (usa SQLite) |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Parámetros de PostgreSQL | Ver `.env.example` |
+| `SQLITE_PATH` | Ruta alterna del archivo SQLite | `backend/db.sqlite3` |
+| `CORS_ALLOWED_ORIGINS` | Orígenes CORS permitidos | `http://localhost:3000,http://127.0.0.1:3000` |
+| `CORS_ALLOW_CREDENTIALS` | Permitir credenciales CORS | `True` |
+| `CSRF_TRUSTED_ORIGINS` | Orígenes confiables para CSRF | Igual a CORS |
+| `JWT_ACCESS_MINUTES` | Vigencia del access token JWT en minutos | `60` |
+| `JWT_REFRESH_DAYS` | Vigencia del refresh token JWT en días | `7` |
+| `DJANGO_MEDIA_ROOT` | Directorio de archivos `MEDIA` | `backend/media` (`/app/media` en Docker Compose) |
+| `DJANGO_MEDIA_URL` | URL base de `MEDIA` | `/media/` |
+| `DJANGO_SERVE_MEDIA` | Servir `/media/` desde Django | Igual a `DJANGO_DEBUG` (`True` en Docker Compose) |
+| `RUN_IMPORT_TUPA` | Ejecutar `import_tupa` en el entrypoint Docker | `False` |
+| `RUN_SEED_DEMO_USERS` | Ejecutar `seed_demo_users` en el entrypoint Docker | `False` |
+
+## Migraciones
+
+Las migraciones viven en `api/migrations/` y deben versionarse junto con los modelos.
+
+```bash
+# Aplicar migraciones
+python manage.py migrate
+
+# Crear migraciones tras modificar modelos
+python manage.py makemigrations
+
+# Revisar estado de migraciones
+python manage.py showmigrations
+```
+
+## Datos iniciales
+
+### Catálogo TUPA
+
+El comando idempotente `import_tupa` importa el catálogo oficial desde `api/data/tupa_procedimientos.csv` y `api/data/tupa_requisitos.csv`.
+
+```bash
+# Validar y contar registros sin modificar la base de datos
+python manage.py import_tupa --dry-run
+
+# Importar o actualizar el catálogo
+python manage.py import_tupa
+```
+
+El seeder valida columnas, duplicados y cantidades de requisitos antes de escribir; usa `update_or_create` dentro de una transacción para poder ejecutarse repetidamente sin duplicar datos.
+
+### Usuarios demo
+
+El comando idempotente `seed_demo_users` se incorpora con el módulo de autenticación JWT del Sprint 3 y crea las cuentas demo (ciudadano, operador, evaluador y administrador) sin duplicarlas:
+
+```bash
+python manage.py seed_demo_users
+```
+
+En Docker puede ejecutarse automáticamente al arrancar con `RUN_SEED_DEMO_USERS=True`; antes de integrar el módulo de autenticación, mantener ese flag en `False`.
+
+## Ejecución
+
+```bash
+python manage.py runserver
+```
+
+- API: `http://localhost:8000/api/v1/`
+- Health check: `http://localhost:8000/api/v1/health/`
+- Django Admin: `http://localhost:8000/admin/`
+
+Para crear un usuario administrador:
+
+```bash
+python manage.py createsuperuser
+```
+
+## Pruebas
+
+```bash
+python manage.py test
+```
+
+Para evitar que las pruebas de carga de archivos escriban en `backend/media`, usar un `MEDIA_ROOT` temporal (como hace el CI):
+
+```bash
+# Linux / macOS
+DJANGO_MEDIA_ROOT="$(mktemp -d)" python manage.py test
+
+# Windows (PowerShell)
+$env:DJANGO_MEDIA_ROOT = Join-Path $env:TEMP "tupa-media-test"; python manage.py test
+```
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+El `docker-compose.yml` levanta PostgreSQL 17 y el backend en `http://localhost:8000`, aplica migraciones y `collectstatic` al iniciar mediante `docker-entrypoint.sh`, y permite configurar las variables desde `.env` o desde el entorno.
+
+- Los archivos `MEDIA` se guardan en el volumen persistente `media_data`, montado en `/app/media` (`DJANGO_MEDIA_ROOT=/app/media`). `docker compose down` conserva los archivos; `docker compose down -v` elimina también `media_data`.
+- `JWT_ACCESS_MINUTES` y `JWT_REFRESH_DAYS` configuran la vigencia de los tokens JWT (`60` minutos y `7` días por defecto).
+- `RUN_IMPORT_TUPA=True` ejecuta `python manage.py import_tupa` al arrancar el contenedor para poblar el catálogo.
+- `RUN_SEED_DEMO_USERS=True` ejecuta `python manage.py seed_demo_users` al arrancar; requiere que el comando de autenticación del Sprint 3 esté integrado.
+- `DJANGO_SERVE_MEDIA=True` (valor por defecto en Compose) sirve `/media/` desde Django para desarrollo local; en producción/Staging usar S3-compatible o un servidor de archivos adecuado.

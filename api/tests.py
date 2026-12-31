@@ -1,3 +1,1110 @@
-from django.test import TestCase
+from csv import DictReader
+from datetime import date, datetime, timezone as dt_timezone
+from decimal import Decimal
+from io import StringIO
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 
-# Create your tests here.
+from django.conf import settings
+from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import IntegrityError
+from django.db.models import ProtectedError
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from config.env import get_bool_env, get_database_config, get_list_env, load_dotenv, parse_database_url
+
+from .admin import (
+    DocumentoAdjuntoInline,
+    ExpedienteAdmin,
+    ProcedimientoAdmin,
+    RequisitoInline,
+    TrazabilidadExpedienteInline,
+)
+from .business_days import (
+    calcular_plazo_subsanacion,
+    contar_dias_habiles_transcurridos,
+    es_dia_habil,
+    sumar_dias_habiles,
+)
+from .models import (
+    Categoria,
+    DocumentoAdjunto,
+    Expediente,
+    Feriado,
+    Procedimiento,
+    Requisito,
+    SecuenciaExpediente,
+    Sede,
+    TrazabilidadExpediente,
+    UnidadResponsable,
+)
+
+
+class CatalogoModelsTest(TestCase):
+    def setUp(self):
+        self.categoria = Categoria.objects.create(
+            nombre='Admisión y traslados',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+            orden=1,
+        )
+        self.unidad = UnidadResponsable.objects.create(
+            nombre='Decanato de la Facultad',
+            sigla='DF',
+        )
+        self.sede_central = Sede.objects.create(
+            unidad_presentacion='Unidad de Trámite Documentario',
+            ubicacion='Ciudad Universitaria',
+        )
+        self.sede_sicuani = Sede.objects.create(
+            unidad_presentacion='Secretaría de la Sede Sicuani',
+            ubicacion='Filial Sicuani',
+            es_filial=True,
+        )
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            es_gratuito=False,
+            conceptos_pago='Derecho de tramitación: S/ 453.00',
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=False,
+            portal_tramite=False,
+            modalidad=Procedimiento.ModalidadAtencion.PRESENCIAL,
+            pagina_pdf=7,
+        )
+        self.procedimiento.sedes_presentacion.add(self.sede_central, self.sede_sicuani)
+
+    def test_categoria_autogenera_slug(self):
+        self.assertEqual(self.categoria.slug, 'admision-y-traslados')
+
+    def test_sede_autogenera_nombre_y_respeta_unicidad(self):
+        self.assertEqual(
+            self.sede_central.nombre,
+            'Unidad de Trámite Documentario : Ciudad Universitaria',
+        )
+        with self.assertRaises(IntegrityError):
+            Sede.objects.create(
+                unidad_presentacion='Unidad de Trámite Documentario',
+                ubicacion='Ciudad Universitaria',
+            )
+
+    def test_procedimiento_relaciones_y_sedes_m2m(self):
+        self.assertEqual(self.procedimiento.categoria, self.categoria)
+        self.assertEqual(self.procedimiento.unidad_responsable, self.unidad)
+        self.assertEqual(self.procedimiento.sedes_presentacion.count(), 2)
+
+    def test_procedimiento_gratuito_no_permite_monto_mayor_a_cero(self):
+        proc_invalido = Procedimiento(
+            codigo='PA510077C8',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Subsidio por Fallecimiento de Estudiante',
+            monto_principal=Decimal('10.00'),
+            es_gratuito=True,
+            plazo_dias_habiles=15,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NEGATIVO,
+        )
+        with self.assertRaises(ValidationError):
+            proc_invalido.full_clean()
+
+    def test_requisitos_ordenados_y_unicidad_por_orden(self):
+        req2 = Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=2,
+            descripcion='Presentar Documento Nacional de Identidad (DNI)',
+        )
+        req1 = Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Rector.',
+        )
+        self.assertEqual(list(self.procedimiento.requisitos.all()), [req1, req2])
+
+        with self.assertRaises(IntegrityError):
+            Requisito.objects.create(
+                procedimiento=self.procedimiento,
+                orden=1,
+                descripcion='Duplicado en el mismo orden',
+            )
+
+    def test_proteccion_borrado_categoria_y_unidad_en_uso(self):
+        with self.assertRaises(ProtectedError):
+            self.categoria.delete()
+        with self.assertRaises(ProtectedError):
+            self.unidad.delete()
+
+    def test_borrado_en_cascada_de_requisitos(self):
+        Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Rector.',
+        )
+        self.assertEqual(Requisito.objects.count(), 1)
+        self.procedimiento.delete()
+        self.assertEqual(Requisito.objects.count(), 0)
+
+
+class CatalogoAdminTest(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.superuser = User.objects.create_superuser(
+            username='admin_tupa',
+            email='admin@unsaac.edu.pe',
+            password='password123!',
+        )
+        self.client.force_login(self.superuser)
+        self.categoria = Categoria.objects.create(
+            nombre='Constancias y acceso a información',
+            grupo_portal=Categoria.GrupoPortal.CERTIFICADOS,
+        )
+        self.unidad = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA5100A9C5',
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Constancia de Buena Conducta',
+            monto_principal=Decimal('15.00'),
+            plazo_dias_habiles=1,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+        )
+        Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Decano.',
+        )
+
+    def test_modelos_registrados_en_admin(self):
+        for model in (Categoria, UnidadResponsable, Sede, Procedimiento, Requisito):
+            self.assertIn(model, admin.site._registry)
+        self.assertIsInstance(admin.site._registry[Procedimiento], ProcedimientoAdmin)
+        self.assertIn(RequisitoInline, ProcedimientoAdmin.inlines)
+
+    def test_vistas_admin_responden_200(self):
+        urls = [
+            reverse('admin:api_categoria_changelist'),
+            reverse('admin:api_unidadresponsable_changelist'),
+            reverse('admin:api_sede_changelist'),
+            reverse('admin:api_procedimiento_changelist'),
+            reverse('admin:api_procedimiento_change', args=[self.procedimiento.pk]),
+            reverse('admin:api_requisito_changelist'),
+        ]
+        for url in urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, f'Falló vista Admin: {url}')
+
+
+class BaseConfigAndHealthTest(TestCase):
+    def test_apps_middleware_e_internacionalizacion(self):
+        self.assertIn('corsheaders', settings.INSTALLED_APPS)
+        self.assertIn('rest_framework', settings.INSTALLED_APPS)
+        self.assertIn('api.apps.ApiConfig', settings.INSTALLED_APPS)
+
+        cors_idx = settings.MIDDLEWARE.index('corsheaders.middleware.CorsMiddleware')
+        common_idx = settings.MIDDLEWARE.index('django.middleware.common.CommonMiddleware')
+        self.assertLess(cors_idx, common_idx)
+
+        self.assertEqual(settings.LANGUAGE_CODE, 'es-pe')
+        self.assertEqual(settings.TIME_ZONE, 'America/Lima')
+        self.assertIn('http://localhost:3000', settings.CORS_ALLOWED_ORIGINS)
+
+    def test_health_endpoint_retorna_ok_json(self):
+        url = reverse('api:health-check')
+        self.assertEqual(url, '/api/v1/health/')
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {'status': 'ok', 'service': 'tupa-backend'},
+        )
+
+    def test_cors_headers_para_origen_permitido_y_rechazado(self):
+        url = reverse('api:health-check')
+
+        allowed_get = self.client.get(url, HTTP_ORIGIN='http://localhost:3000')
+        self.assertEqual(allowed_get.status_code, 200)
+        self.assertEqual(
+            allowed_get.headers.get('Access-Control-Allow-Origin'),
+            'http://localhost:3000',
+        )
+
+        preflight = self.client.options(
+            url,
+            HTTP_ORIGIN='http://localhost:3000',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='GET',
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(
+            preflight.headers.get('Access-Control-Allow-Origin'),
+            'http://localhost:3000',
+        )
+
+        blocked_get = self.client.get(url, HTTP_ORIGIN='https://malicious.example.com')
+        self.assertEqual(blocked_get.status_code, 200)
+        self.assertIsNone(blocked_get.headers.get('Access-Control-Allow-Origin'))
+
+
+class EnvLoaderTest(SimpleTestCase):
+    def test_load_dotenv_y_helpers(self):
+        with TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / '.env'
+            env_file.write_text(
+                '# comentario\n'
+                'TUPA_TEST_BOOL="true"\n'
+                "TUPA_TEST_LIST='http://localhost:3000, https://tupa.unsaac.edu.pe'\n",
+                encoding='utf-8',
+            )
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('TUPA_TEST_BOOL', None)
+                os.environ.pop('TUPA_TEST_LIST', None)
+                load_dotenv(env_file)
+                self.assertTrue(get_bool_env('TUPA_TEST_BOOL', default=False))
+                self.assertEqual(
+                    get_list_env('TUPA_TEST_LIST'),
+                    ['http://localhost:3000', 'https://tupa.unsaac.edu.pe'],
+                )
+
+    def test_parse_database_url_postgres_y_sqlite(self):
+        pg = parse_database_url(
+            'postgresql://tupa_user:s3cr3t@db.local:5433/tupa_db',
+            Path('/tmp'),
+        )
+        self.assertEqual(pg['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual(pg['NAME'], 'tupa_db')
+        self.assertEqual(pg['USER'], 'tupa_user')
+        self.assertEqual(pg['PASSWORD'], 's3cr3t')
+        self.assertEqual(pg['HOST'], 'db.local')
+        self.assertEqual(pg['PORT'], '5433')
+
+        sq = parse_database_url('sqlite:///custom.sqlite3', Path('/tmp/project'))
+        self.assertEqual(sq['ENGINE'], 'django.db.backends.sqlite3')
+        self.assertEqual(sq['NAME'], Path('/tmp/project/custom.sqlite3'))
+
+    def test_get_database_config_con_variables_individuales_postgres(self):
+        env = {
+            'DATABASE_URL': '',
+            'DB_ENGINE': 'postgresql',
+            'DB_NAME': 'tupa_prod',
+            'DB_USER': 'tupa',
+            'DB_PASSWORD': 'pwd',
+            'DB_HOST': 'postgres',
+            'DB_PORT': '5432',
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            cfg = get_database_config(Path('/tmp'))
+            self.assertEqual(cfg['ENGINE'], 'django.db.backends.postgresql')
+            self.assertEqual(cfg['NAME'], 'tupa_prod')
+            self.assertEqual(cfg['HOST'], 'postgres')
+
+
+class ProcedimientoListAPITest(TestCase):
+    def setUp(self):
+        self.url = reverse('api:procedimiento-list')
+
+        self.cat_admision = Categoria.objects.create(
+            nombre='Admisión y traslados',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+            orden=1,
+        )
+        self.cat_grados = Categoria.objects.create(
+            nombre='Grados, títulos y tesis',
+            grupo_portal=Categoria.GrupoPortal.GRADOS,
+            orden=2,
+        )
+        self.cat_bienestar = Categoria.objects.create(
+            nombre='Bienestar, subsidios, renuncia y cese',
+            grupo_portal=Categoria.GrupoPortal.ADMINISTRATIVO,
+            orden=3,
+        )
+        self.cat_certificados = Categoria.objects.create(
+            nombre='Constancias y acceso a información',
+            grupo_portal=Categoria.GrupoPortal.CERTIFICADOS,
+            orden=4,
+        )
+
+        self.unidad_decanato = UnidadResponsable.objects.create(
+            nombre='Decanato de la Facultad',
+            sigla='DF',
+        )
+        self.unidad_rectorado = UnidadResponsable.objects.create(
+            nombre='Rectorado',
+            sigla='REC',
+        )
+        self.unidad_vra = UnidadResponsable.objects.create(
+            nombre='Vice Rectorado Académico',
+            sigla='VRA',
+        )
+
+        self.p1 = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=False,
+            portal_tramite=False,
+            modalidad=Procedimiento.ModalidadAtencion.PRESENCIAL,
+        )
+        Requisito.objects.create(procedimiento=self.p1, orden=1, descripcion='Solicitud FUT.')
+        Requisito.objects.create(procedimiento=self.p1, orden=2, descripcion='DNI vigente.')
+
+        self.p2 = Procedimiento.objects.create(
+            codigo='PA51004007',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_vra,
+            denominacion='Traslado Externo',
+            monto_principal=Decimal('450.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.MIXTO,
+        )
+        Requisito.objects.create(procedimiento=self.p2, orden=1, descripcion='Certificado 72 créditos.')
+
+        self.p3 = Procedimiento.objects.create(
+            codigo='PA510077C8',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_bienestar,
+            unidad_responsable=self.unidad_rectorado,
+            denominacion='Subsidio por Fallecimiento de Estudiante',
+            monto_principal=Decimal('0.00'),
+            es_gratuito=True,
+            plazo_dias_habiles=15,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NEGATIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+
+        self.p4 = Procedimiento.objects.create(
+            codigo='PA5100A9C5',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_certificados,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Constancia de Buena Conducta',
+            monto_principal=Decimal('15.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=1,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.AUTOMATICA,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+
+        self.p5 = Procedimiento.objects.create(
+            codigo='PE510019B0',
+            tipo=Procedimiento.TipoTramite.PE,
+            categoria=self.cat_grados,
+            unidad_responsable=self.unidad_rectorado,
+            denominacion='Autenticación de Diploma de Título Profesional',
+            monto_principal=Decimal('80.00'),
+            es_gratuito=False,
+            plazo_dias_habiles=3,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NO_APLICA,
+            canal_virtual=False,
+            portal_tramite=False,
+            modalidad=Procedimiento.ModalidadAtencion.PRESENCIAL,
+        )
+
+        # Inactivo: nunca debe aparecer en el catálogo público
+        Procedimiento.objects.create(
+            codigo='PA5100INAC',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.cat_admision,
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Procedimiento Derogado',
+            monto_principal=Decimal('10.00'),
+            plazo_dias_habiles=2,
+            activo=False,
+        )
+
+    def test_detalle_devuelve_requisitos_ordenados_y_todas_las_sedes(self):
+        procedimiento = Procedimiento.objects.create(
+            codigo='PA510042A6',
+            categoria=Categoria.objects.create(nombre='Matrícula, cursos y reserva'),
+            unidad_responsable=self.unidad_decanato,
+            denominacion='Subsanación de Asignaturas (para estudiantes por egresar) .',
+            conceptos_pago='Derecho de tramitación: S/ 9.00',
+            monto_principal=Decimal('9.00'),
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.NEGATIVO,
+            canal_virtual=True,
+            portal_tramite=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+            pagina_pdf=33,
+        )
+        requisitos = {
+            1: 'Solicitud dirigida al Rector.',
+            2: 'Tener condición de egresante con 02 asignaturas desaprobadas a subsanar.',
+            3: 'Ficha de seguimiento académico.',
+            4: 'Pago por derechos de subsanación.',
+        }
+        for orden in (3, 1, 4, 2):
+            Requisito.objects.create(
+                procedimiento=procedimiento,
+                orden=orden,
+                descripcion=requisitos[orden],
+            )
+
+        sede_central = Sede.objects.create(
+            unidad_presentacion='Unidad de Trámite Documentario',
+            ubicacion='Ciudad Universitaria',
+        )
+        filiales = ('Sicuani', 'Puerto Maldonado', 'Santo Tomás', 'Espinar', 'Yanaoca', 'Andahuaylas')
+        procedimiento.sedes_presentacion.add(sede_central, *[
+            Sede.objects.create(
+                unidad_presentacion=f'Secretaría de la Sede {filial}',
+                ubicacion=f'Filial {filial}',
+                es_filial=True,
+            )
+            for filial in filiales
+        ])
+
+        url = reverse('api:procedimiento-detail', kwargs={'codigo': procedimiento.codigo})
+        with self.assertNumQueries(3):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        detalle = response.json()
+        self.assertEqual(detalle['codigo'], 'PA510042A6')
+        self.assertEqual(detalle['denominacion'], procedimiento.denominacion)
+        self.assertEqual(detalle['unidad_responsable']['id'], self.unidad_decanato.pk)
+        self.assertEqual(detalle['conceptos_pago'], 'Derecho de tramitación: S/ 9.00')
+        self.assertEqual(detalle['monto_principal'], 9.0)
+        self.assertFalse(detalle['es_gratuito'])
+        self.assertEqual(detalle['plazo_dias_habiles'], 5)
+        self.assertEqual(detalle['silencio_administrativo'], 'NEGATIVO')
+        self.assertTrue(detalle['canal_virtual'])
+        self.assertTrue(detalle['portal_tramite'])
+        self.assertEqual(detalle['pagina_pdf'], 33)
+        self.assertEqual(detalle['n_requisitos'], 4)
+        self.assertEqual(
+            [(requisito['orden'], requisito['descripcion']) for requisito in detalle['requisitos']],
+            list(requisitos.items()),
+        )
+        sedes = detalle['sedes_presentacion']
+        self.assertEqual(len(sedes), 7)
+        self.assertEqual(
+            {sede['ubicacion'] for sede in sedes if sede['es_filial']},
+            {f'Filial {filial}' for filial in filiales},
+        )
+        self.assertIn('Ciudad Universitaria', [sede['ubicacion'] for sede in sedes])
+
+    def test_detalle_retorna_404_json_para_codigos_inexistentes_o_inactivos(self):
+        for codigo in ('PAINEXISTENTE', 'PA5100INAC'):
+            with self.subTest(codigo=codigo):
+                url = reverse('api:procedimiento-detail', kwargs={'codigo': codigo})
+                response = self.client.get(url, HTTP_ACCEPT='application/json')
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(set(response.json()), {'detail'})
+
+    def test_kpis_agregan_datos_activos_y_devuelven_destacados(self):
+        Requisito.objects.create(
+            procedimiento=Procedimiento.objects.get(codigo='PA5100INAC'),
+            orden=1,
+            descripcion='Requisito de un trámite derogado.',
+        )
+        self.cat_bienestar.grupo_portal = Categoria.GrupoPortal.ADMISION
+        self.cat_bienestar.save(update_fields=['grupo_portal'])
+
+        response = self.client.get(reverse('api:catalogo-kpis'))
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        esperados = {
+            'total_procedimientos': 5,
+            'total_requisitos': 3,
+            'canal_virtual_count': 3,
+            'presencial_count': 2,
+            'gratuitos_count': 1,
+            'aprobacion_automatica_count': 1,
+            'servicios_exclusivos_count': 1,
+            'plazo_promedio_dias': 5.8,
+        }
+        self.assertEqual({campo: datos[campo] for campo in esperados}, esperados)
+        grupo = datos['categorias_principales'][0]
+        self.assertEqual(grupo['slug'], 'admision')
+        self.assertEqual(grupo['count'], 3)
+        self.assertEqual(
+            {categoria['slug']: categoria['count'] for categoria in grupo['categorias']},
+            {self.cat_admision.slug: 2, self.cat_bienestar.slug: 1},
+        )
+        self.assertEqual(
+            [procedimiento['codigo'] for procedimiento in datos['procedimientos_frecuentes']],
+            ['PA51000A49', 'PA51004007', 'PA5100A9C5'],
+        )
+
+    def test_filtros_listan_opciones_activas_y_conteos_del_catalogo(self):
+        categoria_inactiva = Categoria.objects.create(
+            nombre='Posgrado retirado',
+            grupo_portal=Categoria.GrupoPortal.POSGRADO,
+        )
+        unidad_inactiva = UnidadResponsable.objects.create(nombre='Unidad fuera de servicio')
+        Procedimiento.objects.filter(codigo='PA5100INAC').update(
+            categoria=categoria_inactiva,
+            unidad_responsable=unidad_inactiva,
+        )
+
+        response = self.client.get(reverse('api:catalogo-filtros'))
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        self.assertEqual(
+            {categoria['slug']: categoria['count'] for categoria in datos['categorias']},
+            {
+                self.cat_admision.slug: 2,
+                self.cat_grados.slug: 1,
+                self.cat_bienestar.slug: 1,
+                self.cat_certificados.slug: 1,
+            },
+        )
+        self.assertEqual(
+            {grupo['slug']: grupo['count'] for grupo in datos['grupos_portal']},
+            {'admision': 2, 'grados': 1, 'administrativo': 1, 'certificados': 1},
+        )
+        self.assertCountEqual(
+            [unidad['id'] for unidad in datos['unidades_responsables']],
+            [self.unidad_decanato.pk, self.unidad_rectorado.pk, self.unidad_vra.pk],
+        )
+
+    def test_kpis_y_filtros_responden_con_ceros_y_listas_vacias(self):
+        Procedimiento.objects.update(activo=False)
+
+        kpis = self.client.get(reverse('api:catalogo-kpis'))
+        self.assertEqual(kpis.status_code, 200)
+        self.assertEqual(kpis.json(), {
+            'total_procedimientos': 0,
+            'total_requisitos': 0,
+            'canal_virtual_count': 0,
+            'presencial_count': 0,
+            'gratuitos_count': 0,
+            'aprobacion_automatica_count': 0,
+            'servicios_exclusivos_count': 0,
+            'plazo_promedio_dias': 0.0,
+            'categorias_principales': [],
+            'procedimientos_frecuentes': [],
+        })
+
+        filtros = self.client.get(reverse('api:catalogo-filtros'))
+        self.assertEqual(filtros.status_code, 200)
+        self.assertEqual(filtros.json(), {
+            'categorias': [],
+            'grupos_portal': [],
+            'unidades_responsables': [],
+        })
+
+    def test_listado_paginado_y_estructura_de_respuesta(self):
+        response = self.client.get(self.url, {'page_size': 2})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+
+        self.assertEqual(data['count'], 5)
+        self.assertEqual(data['page'], 1)
+        self.assertEqual(data['page_size'], 2)
+        self.assertEqual(data['total_pages'], 3)
+        self.assertEqual(len(data['results']), 2)
+
+        primero = data['results'][0]
+        self.assertEqual(primero['codigo'], 'PA51000A49')
+        self.assertEqual(primero['monto_principal'], 453.0)
+        self.assertEqual(primero['n_requisitos'], 2)
+        self.assertEqual(primero['categoria']['slug'], 'admision-y-traslados')
+        self.assertEqual(primero['unidad_responsable']['nombre'], 'Decanato de la Facultad')
+
+    def test_busqueda_textual_sin_tildes_y_por_codigo(self):
+        # Búsqueda sin tildes encuentra "Admisión" en denominación y en categoría ("Admisión y traslados")
+        res_admision = self.client.get(self.url, {'q': 'admision'})
+        self.assertEqual(res_admision.status_code, 200)
+        self.assertEqual(
+            [r['codigo'] for r in res_admision.json()['results']],
+            ['PA51000A49', 'PA51004007'],
+        )
+
+        # Búsqueda específica por denominación
+        res_titulados = self.client.get(self.url, {'q': 'titulados'})
+        self.assertEqual([r['codigo'] for r in res_titulados.json()['results']], ['PA51000A49'])
+
+        # Búsqueda sin tildes encuentra "Título" y "Autenticación"
+        res_titulo = self.client.get(self.url, {'q': 'autenticacion titulo'})
+        self.assertEqual([r['codigo'] for r in res_titulo.json()['results']], ['PE510019B0'])
+
+        # Búsqueda por código en minúsculas
+        res_codigo = self.client.get(self.url, {'q': 'pa51004007'})
+        self.assertEqual([r['codigo'] for r in res_codigo.json()['results']], ['PA51004007'])
+
+    def test_filtros_individuales_y_multivalor(self):
+        # grupo_portal
+        res_grupo = self.client.get(self.url, {'grupo_portal': 'admision,grados'})
+        self.assertEqual(
+            [r['codigo'] for r in res_grupo.json()['results']],
+            ['PA51000A49', 'PA51004007', 'PE510019B0'],
+        )
+
+        # categoria por slug
+        res_cat = self.client.get(self.url, {'categoria': 'constancias-y-acceso-a-informacion'})
+        self.assertEqual([r['codigo'] for r in res_cat.json()['results']], ['PA5100A9C5'])
+
+        # tipo PE
+        res_tipo = self.client.get(self.url, {'tipo': 'PE'})
+        self.assertEqual([r['codigo'] for r in res_tipo.json()['results']], ['PE510019B0'])
+
+        # canal_virtual
+        res_virtual = self.client.get(self.url, {'canal_virtual': 'true'})
+        self.assertEqual(
+            [r['codigo'] for r in res_virtual.json()['results']],
+            ['PA51004007', 'PA510077C8', 'PA5100A9C5'],
+        )
+
+        # modalidad
+        res_mod = self.client.get(self.url, {'modalidad': 'MIXTO'})
+        self.assertEqual([r['codigo'] for r in res_mod.json()['results']], ['PA51004007'])
+
+        # plazo (inmediato + mayor5)
+        res_plazo = self.client.get(self.url, {'plazo': 'inmediato,mayor5'})
+        self.assertEqual(
+            [r['codigo'] for r in res_plazo.json()['results']],
+            ['PA510077C8', 'PA5100A9C5'],
+        )
+
+        # pago (gratuito y hasta_50)
+        res_pago = self.client.get(self.url, {'pago': 'gratuito,hasta_50'})
+        self.assertEqual(
+            [r['codigo'] for r in res_pago.json()['results']],
+            ['PA510077C8', 'PA5100A9C5'],
+        )
+
+        # pago mas_100
+        res_mas100 = self.client.get(self.url, {'pago': 'mas_100'})
+        self.assertEqual(
+            [r['codigo'] for r in res_mas100.json()['results']],
+            ['PA51000A49', 'PA51004007'],
+        )
+
+        # gratuito booleano
+        res_grat = self.client.get(self.url, {'gratuito': 'true'})
+        self.assertEqual([r['codigo'] for r in res_grat.json()['results']], ['PA510077C8'])
+
+        # silencio y alias ciudadano evaluacion
+        res_eval = self.client.get(self.url, {'evaluacion': 'inmediata'})
+        self.assertEqual([r['codigo'] for r in res_eval.json()['results']], ['PA5100A9C5'])
+
+        # unidad por ID
+        res_unidad = self.client.get(self.url, {'unidad': str(self.unidad_vra.id)})
+        self.assertEqual([r['codigo'] for r in res_unidad.json()['results']], ['PA51004007'])
+
+    def test_filtros_combinados_y_sin_resultados(self):
+        res = self.client.get(
+            self.url,
+            {
+                'q': 'traslado',
+                'canal_virtual': 'true',
+                'plazo': '2a5',
+                'pago': 'mas_100',
+                'tipo': 'PA',
+            },
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['count'], 1)
+        self.assertEqual(res.json()['results'][0]['codigo'], 'PA51004007')
+
+        res_vacio = self.client.get(self.url, {'q': 'termino_inexistente_xyz'})
+        self.assertEqual(res_vacio.status_code, 200)
+        self.assertEqual(res_vacio.json()['count'], 0)
+        self.assertEqual(res_vacio.json()['results'], [])
+        self.assertEqual(res_vacio.json()['total_pages'], 1)
+
+    def test_ordenamiento_valido_e_invalido(self):
+        res_desc = self.client.get(self.url, {'ordering': '-monto_principal'})
+        codigos = [r['codigo'] for r in res_desc.json()['results']]
+        self.assertEqual(
+            codigos,
+            ['PA51000A49', 'PA51004007', 'PE510019B0', 'PA5100A9C5', 'PA510077C8'],
+        )
+
+        # Campo no permitido cae con seguridad en el orden por defecto (codigo)
+        res_invalid = self.client.get(self.url, {'ordering': 'campo_no_valido'})
+        self.assertEqual(res_invalid.status_code, 200)
+        self.assertEqual(
+            [r['codigo'] for r in res_invalid.json()['results']],
+            ['PA51000A49', 'PA51004007', 'PA510077C8', 'PA5100A9C5', 'PE510019B0'],
+        )
+
+    def test_sin_consultas_n_mas_1(self):
+        # 1 COUNT para paginación + 1 SELECT con JOIN (select_related) y annotate
+        with self.assertNumQueries(2):
+            res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['count'], 5)
+
+
+class ImportTupaTest(TestCase):
+    def test_importa_csv_oficiales_y_actualiza_sin_duplicar(self):
+        salida = StringIO()
+        call_command('import_tupa', stdout=salida)
+        self.assertEqual(Procedimiento.objects.count(), 115)
+        self.assertEqual(Requisito.objects.count(), 439)
+
+        admision = Procedimiento.objects.get(codigo='PA51000A49')
+        requisito_dni = admision.requisitos.get(orden=2)
+        Procedimiento.objects.filter(pk=admision.pk).update(denominacion='Nombre anterior')
+        Requisito.objects.filter(pk=requisito_dni.pk).update(descripcion='Texto anterior')
+        Categoria.objects.update(grupo_portal=Categoria.GrupoPortal.ADMINISTRATIVO)
+        sede_fuera_del_csv = Sede.objects.get(ubicacion='Filial Sicuani')
+        admision.sedes_presentacion.set([sede_fuera_del_csv])
+
+        call_command('import_tupa', stdout=salida)
+        self.assertEqual(Procedimiento.objects.count(), 115)
+        self.assertEqual(Requisito.objects.count(), 439)
+        self.assertEqual(Categoria.objects.count(), 20)
+        self.assertEqual(UnidadResponsable.objects.count(), 13)
+        self.assertEqual(Sede.objects.count(), 15)
+        self.assertEqual(Procedimiento.sedes_presentacion.through.objects.count(), 559)
+        self.assertEqual(Procedimiento.objects.filter(canal_virtual=True).count(), 64)
+        self.assertEqual(Procedimiento.objects.filter(canal_virtual=False).count(), 51)
+        self.assertEqual(Procedimiento.objects.filter(modalidad='VIRTUAL').count(), 64)
+        self.assertEqual(Procedimiento.objects.filter(modalidad='PRESENCIAL').count(), 51)
+        self.assertEqual(Procedimiento.objects.filter(portal_tramite=True).count(), 25)
+        self.assertEqual(Procedimiento.objects.filter(es_gratuito=True, monto_principal=0).count(), 17)
+        self.assertEqual(Procedimiento.objects.filter(tipo='PE').count(), 76)
+
+        admision.refresh_from_db()
+        requisito_dni.refresh_from_db()
+        self.assertEqual(admision.denominacion, 'Admisión de Titulados o Graduados')
+        self.assertEqual(admision.monto_principal, Decimal('453.00'))
+        self.assertEqual(admision.conceptos_pago, 'Derecho de tramitación: S/ 453.00')
+        self.assertEqual(requisito_dni.descripcion, 'Presentar Documento Nacional de Identidad (DNI) (*)')
+        self.assertEqual(admision.categoria.grupo_portal, Categoria.GrupoPortal.ADMISION)
+        self.assertEqual(
+            list(admision.sedes_presentacion.values_list('ubicacion', flat=True)),
+            ['Ciudad Universitaria'],
+        )
+        self.assertTrue(Sede.objects.filter(pk=sede_fuera_del_csv.pk).exists())
+
+        conteos_por_grupo = {
+            Categoria.GrupoPortal.ADMISION: 40,
+            Categoria.GrupoPortal.GRADOS: 16,
+            Categoria.GrupoPortal.CERTIFICADOS: 23,
+            Categoria.GrupoPortal.POSGRADO: 19,
+            Categoria.GrupoPortal.ADMINISTRATIVO: 17,
+        }
+        url_listado = reverse('api:procedimiento-list')
+        for grupo, total in conteos_por_grupo.items():
+            with self.subTest(grupo=grupo):
+                respuesta = self.client.get(url_listado, {'grupo_portal': grupo})
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(respuesta.json()['count'], total)
+
+        servicio = Procedimiento.objects.get(codigo='SE51009AF8')
+        self.assertEqual(servicio.tipo, Procedimiento.TipoTramite.PE)
+        self.assertEqual(servicio.silencio_administrativo, Procedimiento.SilencioAdministrativo.NO_APLICA)
+        self.assertEqual(servicio.monto_principal, Decimal('0.00'))
+        rectificacion = Procedimiento.objects.get(codigo='PA510004B3')
+        self.assertEqual(rectificacion.silencio_administrativo, Procedimiento.SilencioAdministrativo.AUTOMATICA)
+
+        procedimiento_multisede = Procedimiento.objects.get(codigo='PA510056B1')
+        self.assertSetEqual(
+            set(procedimiento_multisede.sedes_presentacion.values_list('ubicacion', flat=True)),
+            {
+                'Ciudad Universitaria', 'Filial Andahuaylas', 'Filial Espinar',
+                'Filial Puerto Maldonado', 'Filial Santo Tomás', 'Filial Sicuani',
+                'Filial Yanaoca', 'Paraninfo Universitario',
+            },
+        )
+        self.assertEqual(Sede.objects.filter(es_filial=True).count(), 6)
+
+        csv_requisitos = Path(__file__).parent / 'data' / 'tupa_requisitos.csv'
+        with csv_requisitos.open(encoding='utf-8-sig', newline='') as archivo:
+            esperados = {
+                (fila['codigo'], int(fila['orden'])): fila['requisito']
+                for fila in DictReader(archivo, delimiter=';')
+            }
+        guardados = {
+            (codigo, orden): descripcion
+            for codigo, orden, descripcion in Requisito.objects.values_list(
+                'procedimiento__codigo', 'orden', 'descripcion',
+            )
+        }
+        self.assertDictEqual(guardados, esperados)
+
+    def test_dry_run_valida_y_muestra_conteos_sin_escribir(self):
+        salida = StringIO()
+        with self.assertNumQueries(0):
+            call_command('import_tupa', dry_run=True, stdout=salida)
+
+        self.assertIn('Sin cambios en la base de datos', salida.getvalue())
+        self.assertIn('115 procedimientos, 439 requisitos', salida.getvalue())
+        self.assertIn('64 virtuales, 51 presenciales y 17 gratuitos', salida.getvalue())
+
+
+class BusinessDaysTest(TestCase):
+    def setUp(self):
+        # Feriado local Cusco (Inti Raymi: miércoles 24 de junio de 2026)
+        Feriado.objects.create(
+            fecha=date(2026, 6, 24),
+            descripcion='Día del Cusco / Inti Raymi',
+            es_local_cusco=True,
+        )
+        # Fiestas Patrias (martes 28 y miércoles 29 de julio de 2026)
+        Feriado.objects.create(
+            fecha=date(2026, 7, 28),
+            descripcion='Fiestas Patrias',
+            es_local_cusco=False,
+        )
+        Feriado.objects.create(
+            fecha=date(2026, 7, 29),
+            descripcion='Fiestas Patrias',
+            es_local_cusco=False,
+        )
+
+    def test_es_dia_habil_excluye_fines_de_semana_y_feriados(self):
+        self.assertTrue(es_dia_habil(date(2026, 6, 23)))   # Martes hábil
+        self.assertFalse(es_dia_habil(date(2026, 6, 24)))  # Feriado Cusco
+        self.assertFalse(es_dia_habil(date(2026, 6, 27)))  # Sábado
+        self.assertFalse(es_dia_habil(date(2026, 6, 28)))  # Domingo
+
+    def test_sumar_dias_habiles_salta_finde_y_feriados(self):
+        # Martes 23 Jun + 5 días hábiles:
+        # Mié 24 (feriado), Jue 25 (1), Vie 26 (2), Sáb 27/Dom 28, Lun 29 (3), Mar 30 (4), Mié 1 Jul (5)
+        self.assertEqual(sumar_dias_habiles(date(2026, 6, 23), 5), date(2026, 7, 1))
+
+        # Lunes 27 Jul + 2 días hábiles (salta Mar 28 y Mié 29) -> Jue 30 (1), Vie 31 (2)
+        self.assertEqual(sumar_dias_habiles(date(2026, 7, 27), 2), date(2026, 7, 31))
+
+    def test_contar_dias_habiles_transcurridos(self):
+        # De Lun 27 Jul a Vie 31 Jul hay 2 días hábiles (Jue 30 y Vie 31)
+        self.assertEqual(
+            contar_dias_habiles_transcurridos(date(2026, 7, 27), date(2026, 7, 31)),
+            2,
+        )
+        # Fecha anterior o igual devuelve 0
+        self.assertEqual(
+            contar_dias_habiles_transcurridos(date(2026, 7, 27), date(2026, 7, 27)),
+            0,
+        )
+
+    def test_calcular_plazo_subsanacion_48h_habiles(self):
+        # Viernes 19 Jun 2026 10:30 America/Lima (15:30 UTC) + 48h hábiles (2 días hábiles)
+        # Salta Sáb 20 y Dom 21 -> Lun 22 (1), Mar 23 (2) a las 10:30 hora local
+        inicio = datetime(2026, 6, 19, 15, 30, tzinfo=dt_timezone.utc)
+        limite = calcular_plazo_subsanacion(inicio, horas_habiles=48)
+        limite_local = timezone.localtime(limite)
+        self.assertEqual(limite_local.date(), date(2026, 6, 23))
+        self.assertEqual((limite_local.hour, limite_local.minute), (10, 30))
+
+
+class ExpedienteModelsTest(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.ciudadano = User.objects.create_user(
+            username='72938471',
+            email='m.quispe.m@gmail.com',
+            password='password123!',
+        )
+        self.categoria = Categoria.objects.create(
+            nombre='Admisión y traslados',
+            grupo_portal=Categoria.GrupoPortal.ADMISION,
+        )
+        self.unidad = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.sede = Sede.objects.create(
+            unidad_presentacion='Unidad de Trámite Documentario',
+            ubicacion='Ciudad Universitaria',
+        )
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            tipo=Procedimiento.TipoTramite.PA,
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            plazo_dias_habiles=5,
+            silencio_administrativo=Procedimiento.SilencioAdministrativo.POSITIVO,
+            canal_virtual=True,
+            modalidad=Procedimiento.ModalidadAtencion.VIRTUAL,
+        )
+        self.requisito = Requisito.objects.create(
+            procedimiento=self.procedimiento,
+            orden=1,
+            descripcion='Solicitud dirigida al Rector (FUT).',
+        )
+
+    def test_expediente_genera_codigo_secuencial_clave_y_fecha_limite(self):
+        Feriado.objects.create(
+            fecha=date(2026, 6, 24),
+            descripcion='Día del Cusco',
+            es_local_cusco=True,
+        )
+        fecha_ingreso = datetime(2026, 6, 23, 15, 0, tzinfo=dt_timezone.utc)
+
+        exp1 = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            sede_recepcion=self.sede,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+            correo_administrado='m.quispe.m@gmail.com',
+            monto_pagado=Decimal('453.00'),
+            fecha_ingreso=fecha_ingreso,
+            declaracion_jurada_aceptada=True,
+        )
+        exp2 = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+            fecha_ingreso=fecha_ingreso,
+        )
+
+        self.assertEqual(exp1.numero_expediente, 'EXP-2026-000001')
+        self.assertEqual(exp2.numero_expediente, 'EXP-2026-000002')
+        self.assertEqual(SecuenciaExpediente.objects.get(anio=2026).ultimo_correlativo, 2)
+        self.assertRegex(exp1.clave_seguridad, r'^UNS-[A-Z2-9]{4}-SEC$')
+        self.assertNotEqual(exp1.clave_seguridad, exp2.clave_seguridad)
+        self.assertEqual(exp1.unidad_actual, self.unidad)
+        self.assertEqual(exp1.fecha_limite_legal, date(2026, 7, 1))
+        self.assertEqual(exp1.etapa_actual, 1)
+
+    def test_documento_adjunto_subida_folios_validacion_y_cascada(self):
+        with TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                exp = Expediente.objects.create(
+                    procedimiento=self.procedimiento,
+                    solicitante=self.ciudadano,
+                    dni_administrado='72938471',
+                    nombre_administrado='Marco Antonio Quispe Mendoza',
+                    fecha_ingreso=datetime(2026, 6, 23, 15, 0, tzinfo=dt_timezone.utc),
+                )
+                pdf_file = SimpleUploadedFile(
+                    'fut_firmado.pdf',
+                    b'%PDF-1.4 contenido prueba',
+                    content_type='application/pdf',
+                )
+                doc = DocumentoAdjunto.objects.create(
+                    expediente=exp,
+                    requisito=self.requisito,
+                    archivo=pdf_file,
+                    folio_inicio=1,
+                    folio_fin=3,
+                )
+
+                self.assertIn(f'expedientes/2026/{exp.numero_expediente}/', doc.archivo.name)
+                self.assertEqual(doc.nombre_original, 'fut_firmado.pdf')
+                self.assertEqual(doc.tamano_bytes, len(b'%PDF-1.4 contenido prueba'))
+                self.assertEqual(doc.rango_folios, 'Folios 001 al 003')
+
+                doc_folio_unico = DocumentoAdjunto(
+                    expediente=exp,
+                    archivo=pdf_file,
+                    folio_inicio=4,
+                    folio_fin=4,
+                )
+                self.assertEqual(doc_folio_unico.rango_folios, 'Folio 004')
+
+                doc_invalido = DocumentoAdjunto(
+                    expediente=exp,
+                    archivo=pdf_file,
+                    folio_inicio=5,
+                    folio_fin=2,
+                )
+                with self.assertRaises(ValidationError):
+                    doc_invalido.full_clean()
+
+                # Borrado en cascada al eliminar expediente
+                exp.delete()
+                self.assertEqual(DocumentoAdjunto.objects.count(), 0)
+
+    def test_trazabilidad_orden_y_validacion_etapa(self):
+        exp = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            solicitante=self.ciudadano,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+        )
+        t1 = TrazabilidadExpediente.objects.create(
+            expediente=exp,
+            etapa=1,
+            estado_resultante=Expediente.EstadoExpediente.REGISTRADO,
+            titulo='Registro y Recepción Digital',
+            usuario=self.ciudadano,
+        )
+        t2 = TrazabilidadExpediente.objects.create(
+            expediente=exp,
+            etapa=2,
+            estado_resultante=Expediente.EstadoExpediente.EN_CALIFICACION,
+            titulo='Revisión Documental y Foliación',
+        )
+        self.assertEqual(list(exp.trazabilidad.all()), [t1, t2])
+
+        traza_invalida = TrazabilidadExpediente(
+            expediente=exp,
+            etapa=6,
+            estado_resultante=Expediente.EstadoExpediente.APROBADO,
+            titulo='Etapa fuera de rango',
+        )
+        with self.assertRaises(ValidationError):
+            traza_invalida.full_clean()
+
+        exp.delete()
+        self.assertEqual(TrazabilidadExpediente.objects.count(), 0)
+
+
+class ExpedienteAdminTest(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.superuser = User.objects.create_superuser(
+            username='admin_exp',
+            email='admin@unsaac.edu.pe',
+            password='password123!',
+        )
+        self.client.force_login(self.superuser)
+        self.categoria = Categoria.objects.create(nombre='Admisión y traslados')
+        self.unidad = UnidadResponsable.objects.create(nombre='Decanato de la Facultad')
+        self.procedimiento = Procedimiento.objects.create(
+            codigo='PA51000A49',
+            categoria=self.categoria,
+            unidad_responsable=self.unidad,
+            denominacion='Admisión de Titulados o Graduados',
+            monto_principal=Decimal('453.00'),
+            plazo_dias_habiles=5,
+        )
+        self.expediente = Expediente.objects.create(
+            procedimiento=self.procedimiento,
+            dni_administrado='72938471',
+            nombre_administrado='Marco Antonio Quispe Mendoza',
+        )
+        Feriado.objects.create(fecha=date(2026, 6, 24), descripcion='Día del Cusco', es_local_cusco=True)
+
+    def test_modelos_expediente_registrados_y_vistas_admin_200(self):
+        for model in (Feriado, Expediente, DocumentoAdjunto, TrazabilidadExpediente):
+            self.assertIn(model, admin.site._registry)
+
+        self.assertIsInstance(admin.site._registry[Expediente], ExpedienteAdmin)
+        self.assertIn(DocumentoAdjuntoInline, ExpedienteAdmin.inlines)
+        self.assertIn(TrazabilidadExpedienteInline, ExpedienteAdmin.inlines)
+
+        urls = [
+            reverse('admin:api_feriado_changelist'),
+            reverse('admin:api_expediente_changelist'),
+            reverse('admin:api_expediente_change', args=[self.expediente.pk]),
+            reverse('admin:api_documentoadjunto_changelist'),
+            reverse('admin:api_trazabilidadexpediente_changelist'),
+        ]
+        for url in urls:
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200, f'Falló vista Admin: {url}')
