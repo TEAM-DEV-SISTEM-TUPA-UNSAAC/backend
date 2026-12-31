@@ -121,6 +121,7 @@ class ExpedienteDetalleSerializer(ExpedienteResumenSerializer):
             'voucher_verificado',
             'observaciones_solicitante',
             'aclaracion_ciudadano',
+            'dictamen_tecnico',
             'unidad_actual',
             'total_folios',
             'etapa_actual',

@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from . import admin_expedientes_views, auth_views, identidad_views, solicitudes_views, views
+from . import calificacion_views
 
 app_name = 'api'
 
@@ -70,6 +71,32 @@ urlpatterns = [
         'admin/sedes/',
         admin_expedientes_views.AdminSedesListView.as_view(),
         name='admin-sedes-list',
+    ),
+    # Calificación documental, dictamen y descarga ZIP (Backoffice)
+    path(
+        'admin/expedientes/<str:numero_expediente>/documentos/<int:documento_id>/calificar/',
+        calificacion_views.CalificarDocumentoView.as_view(),
+        name='admin-expediente-documento-calificar',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/marcar-conformes/',
+        calificacion_views.MarcarConformesView.as_view(),
+        name='admin-expediente-marcar-conformes',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/restablecer-calificacion/',
+        calificacion_views.RestablecerCalificacionView.as_view(),
+        name='admin-expediente-restablecer-calificacion',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/dictamen/',
+        calificacion_views.EmitirDictamenView.as_view(),
+        name='admin-expediente-dictamen',
+    ),
+    path(
+        'admin/expedientes/<str:numero_expediente>/descargar-zip/',
+        calificacion_views.DescargarExpedienteZipView.as_view(),
+        name='admin-expediente-descargar-zip',
     ),
     # Catálogo público TUPA
     path(
