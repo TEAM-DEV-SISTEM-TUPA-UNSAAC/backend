@@ -16,6 +16,12 @@ ALLOWED_ORDERING_FIELDS = {
     '-plazo_dias_habiles',
     'n_requisitos',
     '-n_requisitos',
+    'activo',
+    '-activo',
+    'creado_en',
+    '-creado_en',
+    'actualizado_en',
+    '-actualizado_en',
 }
 
 EVALUACION_ALIASES = {
@@ -84,7 +90,12 @@ def _filtrar_por_busqueda_textual(queryset: QuerySet, query: str) -> QuerySet:
     return queryset.filter(id__in=matching_ids)
 
 
-def filtrar_procedimientos(queryset: QuerySet, params) -> QuerySet:
+def filtrar_procedimientos(
+    queryset: QuerySet,
+    params,
+    *,
+    permitir_filtro_activo: bool = False,
+) -> QuerySet:
     # 1. Categoría (por ID numérico o slug)
     categorias = _parse_multi_param(params, 'categoria')
     if categorias:
@@ -189,7 +200,13 @@ def filtrar_procedimientos(queryset: QuerySet, params) -> QuerySet:
                 unidad_q |= Q(unidad_responsable__nombre__icontains=item)
         queryset = queryset.filter(unidad_q)
 
-    # 10. Búsqueda textual insensible a tildes y mayúsculas (`q`)
+    # 10. Estado activo/borrador (solo habilitado en el catálogo administrativo)
+    if permitir_filtro_activo:
+        activo_flag = _parse_bool_param(params.get('activo'))
+        if activo_flag is not None:
+            queryset = queryset.filter(activo=activo_flag)
+
+    # 11. Búsqueda textual insensible a tildes y mayúsculas (`q`)
     search_query = params.get('q', '').strip()
     if search_query:
         queryset = _filtrar_por_busqueda_textual(queryset, search_query)

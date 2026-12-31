@@ -1,8 +1,15 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import admin_expedientes_views, auth_views, identidad_views, solicitudes_views, views
-from . import calificacion_views
+from . import (
+    admin_catalogo_views,
+    admin_expedientes_views,
+    auth_views,
+    calificacion_views,
+    identidad_views,
+    solicitudes_views,
+    views,
+)
 
 app_name = 'api'
 
@@ -111,4 +118,25 @@ urlpatterns = [
     ),
     path('catalogo/kpis/', views.catalogo_kpis, name='catalogo-kpis'),
     path('catalogo/filtros/', views.catalogo_filtros, name='catalogo-filtros'),
+    # Catálogo administrativo TUPA (CRUD normativo)
+    path(
+        'admin/catalogo/procedimientos/',
+        admin_catalogo_views.AdminProcedimientoListCreateView.as_view(),
+        name='admin-catalogo-procedimiento-list',
+    ),
+    path(
+        'admin/catalogo/procedimientos/<str:codigo>/',
+        admin_catalogo_views.AdminProcedimientoDetailView.as_view(),
+        name='admin-catalogo-procedimiento-detail',
+    ),
+    path(
+        'admin/catalogo/procedimientos/<str:codigo>/requisitos/',
+        admin_catalogo_views.AdminProcedimientoRequisitosView.as_view(),
+        name='admin-catalogo-requisito-list',
+    ),
+    path(
+        'admin/catalogo/requisitos/<int:requisito_id>/',
+        admin_catalogo_views.AdminRequisitoDetailView.as_view(),
+        name='admin-catalogo-requisito-detail',
+    ),
 ]
