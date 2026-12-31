@@ -35,12 +35,15 @@ urlpatterns = [
     path('api/v1/', include('api.urls')),
 ]
 
-if settings.DEBUG or settings.SERVE_MEDIA:
+# En desarrollo se sirve MEDIA públicamente por conveniencia. En Staging/Producción
+# los adjuntos (media/expedientes/) deben descargarse solo por endpoints autenticados;
+# con S3 se usan URLs firmadas y con disco el backend entrega FileResponse autenticado.
+if settings.DEBUG:
     media_prefix = re.escape(settings.MEDIA_URL.lstrip('/'))
     urlpatterns += [
         re_path(
             rf'^{media_prefix}(?P<path>.*)$',
-            descargar_media,
+            serve_media,
             {'document_root': settings.MEDIA_ROOT},
         ),
     ]
